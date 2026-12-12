@@ -87,12 +87,14 @@ Testing `page_size = 16` and `64` at aligned lengths `512`, `2,048`, and `4,096`
 
 | `page_size` | Nominal `L` | Actual Prefix (`L / L-1`) | Cached Tokens | Token Hit Rate | Off-by-One Drop | TTFT p50 (ms) |
 | ---: | ---: | :---: | :---: | :---: | ---: | :---: |
-| 16 | 512 | `512 / 511` | `512 / 496` | `94.12% → 91.34%` | −2.78 pp (15 tok lost) | `122.24 / 37.90` |
+| 16 | 512 | `512 / 511` | `512 / 496` | `94.12% → 91.34%` | −2.77 pp (15 tok lost) | `122.24 / 37.90` |
 | 16 | 2,048 | `2,048 / 2,047` | `2,048 / 2,032` | `98.46% → 97.74%` | −0.72 pp (15 tok lost) | `35.82 / 121.98` |
 | 16 | 4,096 | `4,096 / 4,095` | `4,096 / 4,080` | `99.22% → 98.86%` | −0.36 pp (15 tok lost) | `36.50 / 39.47` |
-| 64 | 512 | `512 / 511` | `512 / 448` | `94.12% → 82.50%` | **−11.62 pp (63 tok lost)** | `205.78 / 144.14` |
+| 64 | 512 | `512 / 511` | `512 / 448` | `94.12% → 82.50%` | **−11.61 pp (63 tok lost)** | `205.78 / 144.14` |
 | 64 | 2,048 | `2,048 / 2,047` | `2,048 / 1,984` | `98.46% → 95.43%` | **−3.03 pp (63 tok lost)** | `121.46 / 119.73` |
-| 64 | 4,096 | `4,096 / 4,095` | `4,096 / 4,032` | `99.22% → 97.70%` | **−1.52 pp (63 tok lost)** | `34.87 / 47.98` |
+| 64 | 4,096 | `4,096 / 4,095` | `4,096 / 4,032` | `99.22% → 97.70%` | **−1.53 pp (63 tok lost)** | `34.87 / 47.98` |
+
+Table 3 and Figure 9(a) use unrounded hit rates to calculate the loss in percentage points.
 
 > Note: With 4 samples per cell, individual TTFTs fluctuate depending on whether the first batch pulls from Host DRAM or hits hot GPU RadixTree pages; the deterministic invariant is exact cached tokens $\lfloor L / P \rfloor \cdot P$.
 
@@ -107,7 +109,7 @@ Table 4 and Figure 9(b) show process-tree cold-start and full-run peak RSS (summ
 | `gpu_only` | 0 | 16 | 6.72 | 16.20 |
 | `gpu_host` | 8 | 16 | 11.84 | 23.64 |
 | `layout64` | 8 | 64 | 11.89 | 23.66 |
-| `rss_more` (startup-only) | 16 | 16 | **19.34** | 19.34 |
+| `rss_more` (startup-only) | 16 | 16 | **19.34** | — |
 
 Two facts stand out: `page_size = 16` vs. `64` has negligible RSS impact (`11.84 vs 11.89 GiB` startup; `23.64 vs 23.66 GiB` peak), whereas doubling Host DRAM quota from `8 → 16 GiB` lifts cold-start RSS by **`+7.50 GiB`** (nearly 1:1). Leaving oversized default host-cache reservations (hundreds of GiB to 1 TiB) inside memory-capped containers reliably triggers cold-start OOM kills during weight loading; always size host cache backward from `cgroup_limit - model_load_peak_rss - safety_headroom`.
 

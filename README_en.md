@@ -63,10 +63,12 @@ python3 benchmarks/abbaab_harness.py
 # 3. Run unit tests
 python3 -m unittest discover -s benchmarks -p "test_*.py" -v
 
-# 4. Regenerate all 9 publication figures (300 DPI PNG + vector SVG) in ZH & EN
+# 4. Export the nine figures in Chinese and English as PNG and self-contained SVG.
 python3 scripts/generate_figures.py
 python3 scripts/generate_figures_en.py
 ```
+
+Figures 2 and 4 reuse the full-resolution concept PNGs in both formats. The other seven figures combine 300 dpi PNG exports with SVG versions that keep chart marks and text outlines as vectors. Each SVG embeds its artwork.
 
 ```text
 sm90-h20-llm-perf-cookbook/
@@ -80,6 +82,7 @@ sm90-h20-llm-perf-cookbook/
 │       ├── 01_h20_roofline_and_sm90_pitfalls.md
 │       ├── 02_h20_decode_zero_copy_and_fusion.md
 │       └── 03_h20_kv_cache_pd_disagg_and_vlm.md
+├── assets/figure-art/                     # Header artwork for the seven data figures
 ├── assets/figures/                        # Chinese figures fig1–fig9 (PNG + SVG)
 │   └── en/                                # English figures fig1–fig9 (PNG + SVG)
 ├── benchmarks/

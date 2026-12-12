@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate 9 English publication-grade figures (300 DPI PNG + vector SVG) for
+"""Generate 9 English figures (PNG + self-contained SVG) for
 `sm90-h20-llm-perf-cookbook` English edition (`assets/figures/en/`).
 
 Delegates directly to the unified bilingual engine in `generate_figures.py`

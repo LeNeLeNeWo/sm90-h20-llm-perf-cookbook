@@ -21,7 +21,7 @@
 
 > 说明：本篇涉及的 8 项 PR 均已在 NVIDIA H20 真机通过单元测试与精度门禁，目前处于各上游仓库的社区审稿阶段；首页索引表会随合并状态同步更新。
 
-![解码开销的四个来源：隐式拷贝、多次启动、冗余内核工作与重复调度](../assets/figures/concept_decode_four_overheads.png)
+![解码开销的四个来源：隐式拷贝、多次启动、冗余内核工作与重复调度](../assets/figures/fig4_decode_four_antipatterns.png)
 
 ---
 

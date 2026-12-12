@@ -21,9 +21,9 @@ None of these require writing raw PTX. Most take 20–60 lines of clean code, pr
 
 > Note: All eight PRs in this part passed unit tests and numerical verification on NVIDIA H20 hardware and are currently under upstream review; the root README tracks merge status.
 
-![Four sources of H20 decode overhead. Strided reads bypass copies, fused scans combine launches, full overwrites and top-1 specialize kernel work, and single-wave dispatch prunes multi-CTA cluster layouts.](../../assets/figures/en/concept_decode_four_overheads.png)
+![Four sources of H20 decode overhead. Strided reads bypass copies, fused scans combine launches, full overwrites and top-1 specialize kernel work, and single-wave dispatch prunes multi-CTA cluster layouts.](../../assets/figures/en/fig4_decode_four_antipatterns.png)
 
-*Figure 4.* Panel (a) groups vLLM #72208, Triton #13196 and FlagGems #11108. Panel (b) covers Triton #13143 and FlashInfer #10444. Panel (c) pairs two independent cases, vLLM #73278 (full overwrite) and SGLang #55711 (top-1). In panel (d), DeepGEMM #560 skips multi-block clusters when all thread blocks fit in a single wave.
+*Figure 4.* The top row covers implicit copies (vLLM #72208, Triton #13196 and FlagGems #11108) and multiple launches (Triton #13143 and FlashInfer #10444). The lower left shows two independent optimizations, skipping zero-fill before a full overwrite (vLLM #73278) and specializing top-1 (SGLang #55711). The lower right shows single-wave dispatch pruning (DeepGEMM #560).
 
 ---
 

@@ -40,7 +40,9 @@ Table 1 summarizes representative Hopper and Blackwell SXM specifications (repro
 
 Taking elementwise H20/H100 ratios gives the core trade-off in one line: `1.20×` HBM capacity, `1.19×` HBM bandwidth, `0.15×` BF16/FP8 compute, and a BF16 ridge point drop from `295.2 FLOP/B` down to `37.0 FLOP/B` (`0.13×`).
 
-![NVIDIA H20 vs H100 BF16 Roofline and 14-Point Measured GEMM Verification](../../assets/figures/en/fig1_h100_vs_h20_roofline.png)
+![BF16 rooflines for H20 and H100. The empirical H20 ridge is about 47.1 FLOP/B, between batch sizes 32 and 64.](../../assets/figures/en/fig1_h100_vs_h20_roofline.png)
+
+*Figure 1. In the shaded interval, the model predicts compute-bound execution on H20 and bandwidth-bound execution on H100. Circles show 12 GEMM measurements after L2 eviction. The two comparisons below the plots include the runs without eviction.*
 
 ### 2.2 Empirical Single-H20 BF16 GEMM Measurements (`K=4096, N=14336`)
 
@@ -86,7 +88,7 @@ Four concrete engineering boundaries fall straight out of Figure 1 and this tabl
 
 At microsecond scale, sloppy timing produces larger artifacts than real optimizations. After chasing thermal drift and warm-L2 mirages on H20, we locked every microbenchmark in [`benchmarks/abbaab_harness.py`](../../benchmarks/abbaab_harness.py) to four rules—pre-timing validation, 256 MiB L2 eviction, symmetric interleaved `ABBAAB` runs, and dual Eager / CUDA Graph reporting (Figure 2).
 
-![Timing short GPU kernels: output validation, 256 MiB L2 cache control, interleaved ABBAAB runs, and Eager / CUDA Graph reporting](../../assets/figures/en/concept_short_kernel_timing.png)
+![Timing short GPU kernels: output validation, 256 MiB L2 cache control, interleaved ABBAAB runs, and Eager / CUDA Graph reporting](../../assets/figures/en/fig2_abbaab_methodology.png)
 
 ### 3.1 Regime-Dependent L2 Cache Distortion
 
@@ -175,7 +177,7 @@ if server_args.moe_runner_backend == "auto":
 
 On 4×NVIDIA H20 (`SM90, TP=4`, BF16 activations, E8M0 MXFP4 weights, SwiGLU bias/clamp), single-layer sweeps of `gpt-oss-120b` (`warmup=10`, CUDA Graph `repeats=50`, Eager `repeats=40`) verified numerical accuracy against an FP32/BF16 dequantized reference: `marlin` achieves cosine similarity **`0.999990`** (`rel_l2_err = 0.0049 @ M=1`, `0.0045 @ M=64`, zero `NaN`/`Inf`), matching `flashinfer_mxfp4` (`0.999993`).
 
-Latency numbers appear in Table 3 and Figure 3(b):
+Table 3 reports layer latency for both backends. Figure 3(a) shows the speedup for the full layer including AllReduce, and Figure 3(b) isolates the MoE kernel.
 
 | Tokens `M` | Mode | `flashinfer_mxfp4` TP4+AR (ms) | `marlin` TP4+AR (ms) | TP4+AR Speedup | MoE Kernel Only |
 | ---: | :--- | ---: | ---: | ---: | ---: |
@@ -188,7 +190,7 @@ Latency numbers appear in Table 3 and Figure 3(b):
 | 512 | Eager | **0.9397** (p90 0.9501) | 1.0920 (p90 1.1186) | 0.86× | 0.85× |
 | 1024 | Eager | **1.4052** (p90 1.5086) | 1.4667 (p90 1.4843) | 0.96× | 0.96× |
 
-![SGLang PR #54712 Uneven TP4 Fix and 4xH20 Speedup Sweep](../../assets/figures/en/fig3_sglang_54712_marlin_sm90.png)
+![Marlin speedup over flashinfer_mxfp4 on four H20s. All six CUDA Graph decode measurements exceed 1×, while both eager prefill measurements fall below 1×.](../../assets/figures/en/fig3_sglang_54712_marlin_sm90.png)
 
 The crossover lines up directly with Section 2's Roofline bounds:
 - **`M ≤ 128` (decode regime)**: Across 128 experts with `top_k=4`, even `M = 128` routes an average of only `4` tokens per expert—far below H20's `~47 FLOP/B` empirical ridge. Execution is weight-load and dequantization bound, where Marlin's register-level dequantization and Split-K schedule deliver **1.31×–1.47×** pure kernel speedup and **1.08×–1.28×** end-to-end single-layer speedup including TP4 AllReduce.

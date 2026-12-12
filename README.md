@@ -63,10 +63,12 @@ python3 benchmarks/abbaab_harness.py
 # 3. 运行单元测试
 python3 -m unittest discover -s benchmarks -p "test_*.py" -v
 
-# 4. 基于 benchmarks/data/h20_part3_results.json 重新生成中英文全套 300 DPI PNG 与矢量 SVG 图表
+# 4. 导出中英文图 1–9，包含 PNG 和内嵌插图的 SVG。
 python3 scripts/generate_figures.py
 python3 scripts/generate_figures_en.py
 ```
+
+图 2、图 4 直接使用原分辨率的概念插图，SVG 内嵌对应的 PNG。其余七张图导出为 300 DPI PNG 和 SVG，SVG 中的数据图形和文字轮廓均为矢量，题头插图内嵌在文件中。
 
 ```text
 sm90-h20-llm-perf-cookbook/
@@ -80,6 +82,7 @@ sm90-h20-llm-perf-cookbook/
 │       ├── 01_h20_roofline_and_sm90_pitfalls.md
 │       ├── 02_h20_decode_zero_copy_and_fusion.md
 │       └── 03_h20_kv_cache_pd_disagg_and_vlm.md
+├── assets/figure-art/                     # 七张数据图的题头插图
 ├── assets/figures/                        # 中文图表 fig1–fig9 (PNG + SVG)
 │   └── en/                                # English figures fig1–fig9 (PNG + SVG)
 ├── benchmarks/
