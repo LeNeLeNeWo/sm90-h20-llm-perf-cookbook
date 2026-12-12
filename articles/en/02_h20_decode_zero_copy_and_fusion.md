@@ -21,13 +21,17 @@ None of these require writing raw PTX. Most take 20–60 lines of clean code, pr
 
 > Note: All eight PRs in this part passed unit tests and numerical verification on NVIDIA H20 hardware and are currently under upstream review; the root README tracks merge status.
 
-![Four Decode Hot-Path Overhead Patterns on NVIDIA H20](../../assets/figures/en/fig4_decode_four_antipatterns.png)
+![Four sources of H20 decode overhead. Strided reads bypass copies, fused scans combine launches, full overwrites and top-1 specialize kernel work, and single-wave dispatch prunes multi-CTA cluster layouts.](../../assets/figures/en/concept_decode_four_overheads.png)
+
+*Figure 4.* Panel (a) groups vLLM #72208, Triton #13196 and FlagGems #11108. Panel (b) covers Triton #13143 and FlashInfer #10444. Panel (c) pairs two independent cases, vLLM #73278 (full overwrite) and SGLang #55711 (top-1). In panel (d), DeepGEMM #560 skips multi-block clusters when all thread blocks fit in a single wave.
 
 ---
 
 ## 2. Eliminating Implicit Contiguous & Transpose Copies
 
-In Python/Triton codebases, bandwidth waste most often starts as a defensive `.contiguous()` in a wrapper even when the underlying kernel already takes strides (or needs only a handful of stride arguments to read strided views in place). In a memory-bound kernel, one extra device-to-device copy (`Memcpy DtoD` / `aten::copy_`) adds a full read plus a full write of the tensor along with an extra kernel launch.
+In Python/Triton codebases, bandwidth waste most often starts as a defensive `.contiguous()` in a wrapper even when the underlying kernel already takes strides (or needs only a handful of stride arguments to read strided views in place). In a memory-bound kernel, one extra device-to-device copy (`Memcpy DtoD` / `aten::copy_`) adds a full read plus a full write of the tensor along with an extra kernel launch (illustrated below for both linear decode and 3D expert quantization).
+
+![Reading strided tensors in place: skipping temporary copies in linear decode QKV slices and 3D MoE expert quantization](../../assets/figures/en/concept_strided_zero_copy.png)
 
 ### 2.1 `vLLM #72208`: Strided In-Place Reads & Writes in Bailing Linear Decode
 
@@ -111,6 +115,10 @@ Compare the first two columns on `1024 × 8192` BF16 (`16 MB` < Hopper's `50 MiB
 ---
 
 ## 3. Fusing Small-Batch Metadata & Scheduling Launches
+
+Beyond removing tensor copies, Sections 3–5 cover four complementary small-batch mechanisms—fusing tiny metadata launches, specializing `K == 1` top-1 reduction, pruning redundant eager dispatch candidates, and skipping redundant zero-fill on full-overwrite workspaces (overview below; measured speedups in Figure 6).
+
+![Removing work from small-batch decode: fuse metadata launches, specialize top-1, prune dispatch candidates, and skip redundant zero-fill](../../assets/figures/en/concept_small_batch_overhead_reduction.png)
 
 Before MoE grouped GEMM or custom-mask Attention executes, engines assemble tiny scheduling arrays (`block_schedule`, `packed_indptr`) weighing only hundreds of bytes to a few KB. Splitting this work across `memset` plus multi-step PyTorch ops causes launch overhead and idle CTAs to outweigh actual math at small decode batch sizes.
 

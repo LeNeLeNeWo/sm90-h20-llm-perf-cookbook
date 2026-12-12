@@ -21,13 +21,15 @@
 
 > 说明：本篇涉及的 8 项 PR 均已在 NVIDIA H20 真机通过单元测试与精度门禁，目前处于各上游仓库的社区审稿阶段；首页索引表会随合并状态同步更新。
 
-![NVIDIA H20 Decode 热路径的四类典型开销与优化模式](../assets/figures/fig4_decode_four_antipatterns.png)
+![解码开销的四个来源：隐式拷贝、多次启动、冗余内核工作与重复调度](../assets/figures/concept_decode_four_overheads.png)
 
 ---
 
 ## 2. 隐式连续化与转置拷贝消除
 
-在 Python + Triton 混合代码里，最容易埋下带宽浪费的地方是「接口防卫性拷贝」：底层内核其实已经接收了步长（stride），或者加两三个步长参数就能原位读取非连续视图，但外层 wrapper 为了省事直接调用 `.contiguous()`，或者在非连续转置结果上调 `.reshape()` 静默触发整张量设备内拷贝（`Memcpy DtoD` / `aten::copy_`）。在带宽受限区，一次多余拷贝直接把读写流量翻倍，外加一次额外的 Kernel Launch。
+在 Python + Triton 混合代码里，最容易埋下带宽浪费的地方是「接口防卫性拷贝」：底层内核其实已经接收了步长（stride），或者加两三个步长参数就能原位读取非连续视图，但外层 wrapper 为了省事直接调用 `.contiguous()`，或者在非连续转置结果上调 `.reshape()` 静默触发整张量设备内拷贝（`Memcpy DtoD` / `aten::copy_`）。在带宽受限区，一次多余拷贝直接把读写流量翻倍，外加一次额外的 Kernel Launch（原理对比见下图）。
+
+![直接读取跨步张量：线性解码 QKV 切片与 3D 专家权重量化跳过临时拷贝直接原位读取](../assets/figures/concept_strided_zero_copy.png)
 
 ### 2.1 `vLLM #72208`：Bailing 线性注意力解码的步长直读与直写
 
@@ -113,6 +115,10 @@ x.storage.data.transpose(axis, -1).reshape(-1, x.shape[axis])
 ---
 
 ## 3. 小批量元数据与调度多核启动融合
+
+除了消掉整张量拷贝之外，第 3–5 节讨论的另外四项小批量减负手段可以统一归结为四类动作——融合元数据内核、特化高频 Top-1 归约、剪除冗余调度候选与跳过全覆盖写前的清零（见下图原理总览，实测汇总见图 6）。
+
+![减少小批量解码开销：融合元数据内核、特化 Top-1、剪除调度候选与跳过冗余清零](../assets/figures/concept_small_batch_overhead_reduction.png)
 
 MoE 分组 GEMM 和自定义 Mask Attention 在主算子跑之前，通常要先算一小批元数据（专家块调度表 `block_schedule`、分段打包偏移 `packed_indptr`）。数据量往往只有几百字节到几 KB，按大批量通用思路拆成两三个核或者几步 PyTorch 操作，在小批量下就会出现「启动和空转比干活还慢」。
 

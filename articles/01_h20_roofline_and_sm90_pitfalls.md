@@ -84,9 +84,9 @@ $$I_{\text{GEMM}}(M, N, K) = \frac{MNK}{MK + KN + MN}$$
 
 ## 3. 微秒级算子测速与数值验收规范
 
-做算子优化时，如果计时方式不干净，测出来的“提速 10%”很可能只是 GPU 频率波动或者 L2 缓存残留。我们在 H20 上反反复复踩过三类坑，最后固定成了 [`benchmarks/abbaab_harness.py`](../benchmarks/abbaab_harness.py) 里的评测模板（图 2）。
+做算子优化时，如果计时方式不干净，测出来的“提速 10%”很可能只是 GPU 频率波动或者 L2 缓存残留。我们在 H20 上反反复复踩过三类坑，最后把微基准评测固定成四条硬原则，并在 [`benchmarks/abbaab_harness.py`](../benchmarks/abbaab_harness.py) 中实现了对称配对 `ABBAAB` 与 `256 MiB` L2 驱逐框架（图 2）。
 
-![串行基准测试与对称配对 ABBAAB 评测流程对比](../assets/figures/fig2_abbaab_methodology.png)
+![短内核如何计时：前置输出校验、256 MiB L2 缓存控制、对称交错 ABBAAB 与 Eager / CUDA Graph 双模式汇报](../assets/figures/concept_short_kernel_timing.png)
 
 ### 3.1 为什么必须做 256 MiB L2 清空，且不同形状表现不同
 
@@ -151,7 +151,9 @@ print(format_result_markdown(res))
 - Rank 3 加载 `672` 个通道（`21 × 32`）；
 - 合计 `736 × 3 + 672 = 2880`，每张卡的真实加载宽度存在 `layer.loaded_intermediate_size` 里，全部严格整除 `32`。
 
-校验函数读错了属性，误杀了完全合法的 Marlin 配置。所以最终改动非常克制，只动两处（见图 3(a)）：
+校验函数读错了属性，误杀了完全合法的 Marlin 配置。均分边界劈碎量化块与整块非均匀分片、以及按解码/预填充选择后端的直观对比见图 3，最终源码改动非常克制，只动两处：
+
+![Hopper 上的整块分片与后端选择：均分边界（720）会切碎 32 通道量化块，实际整块分片（736/736/736/672）严格对齐](../assets/figures/concept_hopper_whole_block_sharding.png)
 
 ```python
 # 1. python/sglang/srt/layers/quantization/marlin_utils.py
@@ -173,7 +175,7 @@ if server_args.moe_runner_backend == "auto":
 
 我们在 4×NVIDIA H20（`SM90, TP=4`，BF16 激活、E8M0 MXFP4 权重及完整 SwiGLU bias/clamp）上对 `gpt-oss-120b` 单层做了跨批量扫点（`warmup=10`，CUDA Graph `repeats=50`，Eager `repeats=40`）。数值上，相对 FP32/BF16 反量化参考，`marlin` 余弦相似度为 **`0.999990`**（`rel_l2_err = 0.0049 @ M=1`、`0.0045 @ M=64`，零 `NaN`/`Inf`），和 `flashinfer_mxfp4`（`0.999993`）基本重合。
 
-延迟对比见下表和图 3(b)：
+延迟对比见下表和图 4（含 4×H20 整块分片校验细节与实测加速曲线）：
 
 | Token 数 `M` | 执行模式 | `flashinfer_mxfp4` TP4+AR（ms） | `marlin` TP4+AR（ms） | TP4+AR 加速比 | 纯 MoE Kernel 加速比 |
 | ---: | :--- | ---: | ---: | ---: | ---: |

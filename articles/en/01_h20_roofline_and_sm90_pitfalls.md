@@ -84,9 +84,9 @@ Four concrete engineering boundaries fall straight out of Figure 1 and this tabl
 
 ## 3. Microsecond Benchmarking & Numerical Verification Protocol
 
-At microsecond scale, sloppy timing produces larger artifacts than real optimizations. After chasing thermal drift and warm-L2 mirages on H20, we standardized every benchmark in [`benchmarks/abbaab_harness.py`](../../benchmarks/abbaab_harness.py) around the workflow in Figure 2.
+At microsecond scale, sloppy timing produces larger artifacts than real optimizations. After chasing thermal drift and warm-L2 mirages on H20, we locked every microbenchmark in [`benchmarks/abbaab_harness.py`](../../benchmarks/abbaab_harness.py) to four rules—pre-timing validation, 256 MiB L2 eviction, symmetric interleaved `ABBAAB` runs, and dual Eager / CUDA Graph reporting (Figure 2).
 
-![Naive Sequential Timing vs Paired ABBAAB Evaluation Protocol](../../assets/figures/en/fig2_abbaab_methodology.png)
+![Timing short GPU kernels: output validation, 256 MiB L2 cache control, interleaved ABBAAB runs, and Eager / CUDA Graph reporting](../../assets/figures/en/concept_short_kernel_timing.png)
 
 ### 3.1 Regime-Dependent L2 Cache Distortion
 
@@ -151,7 +151,9 @@ Inspecting the MXFP4 tensor-parallel weight loader shows why `720` was the wrong
 - Rank 3 loads `672` channels (`21 × 32`);
 - Total width is `736 × 3 + 672 = 2880`, and every rank stores its actual loaded width in `layer.loaded_intermediate_size`, which is strictly divisible by `32`.
 
-The fix touches two places while preserving explicit CLI overrides (Figure 3(a)):
+The figure below contrasts an equal-width split (which cuts across a 32-channel scale group) against whole-group sharding (`736 / 736 / 736 / 672`). The fix itself touches only two places while preserving explicit CLI overrides:
+
+![Sharding quantized weights on Hopper: equal-width split (720) bisects a 32-channel quantization group, whereas whole-group split (736/736/736/672) keeps every rank aligned](../../assets/figures/en/concept_hopper_whole_block_sharding.png)
 
 ```python
 # 1. python/sglang/srt/layers/quantization/marlin_utils.py
