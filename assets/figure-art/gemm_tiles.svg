@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2173" height="724" viewBox="0 0 2173 724">
+  <defs>
+    <linearGradient id="gemm-stack-top" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#b2d3eb"/>
+      <stop offset="0.50" stop-color="#b1d1ea"/>
+      <stop offset="1.00" stop-color="#abcde8"/>
+    </linearGradient>
+    <linearGradient id="gemm-stack-front" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#98c2e0"/>
+      <stop offset="1.00" stop-color="#91bcde"/>
+    </linearGradient>
+    <linearGradient id="gemm-stack-side" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#96c1e0"/>
+      <stop offset="1.00" stop-color="#8dbbdd"/>
+    </linearGradient>
+    <linearGradient id="gemm-chip-front" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#9ec6e3"/>
+      <stop offset="1.00" stop-color="#94c0e0"/>
+    </linearGradient>
+    <linearGradient id="gemm-chip-top" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#c3ddef"/>
+      <stop offset="0.50" stop-color="#bed8ee"/>
+      <stop offset="1.00" stop-color="#c1dbee"/>
+    </linearGradient>
+    <linearGradient id="gemm-chip-side" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#8cbbdc"/>
+      <stop offset="1.00" stop-color="#82b3d6"/>
+    </linearGradient>
+    <linearGradient id="gemm-gold-front" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#ffda95"/>
+      <stop offset="1.00" stop-color="#fbca78"/>
+    </linearGradient>
+    <linearGradient id="gemm-gold" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#ffe8c1"/>
+      <stop offset="0.50" stop-color="#fee5bb"/>
+      <stop offset="1.00" stop-color="#ffe6bc"/>
+    </linearGradient>
+    <linearGradient id="gemm-gold-side" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#ffdb98"/>
+      <stop offset="1.00" stop-color="#fec66b"/>
+    </linearGradient>
+    <linearGradient id="gemm-die-top" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#fee4b9"/>
+      <stop offset="0.50" stop-color="#ffe9c4"/>
+      <stop offset="1.00" stop-color="#fee5bb"/>
+    </linearGradient>
+    <linearGradient id="gemm-die-front" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#ffc469"/>
+      <stop offset="1.00" stop-color="#fcba55"/>
+    </linearGradient>
+    <linearGradient id="gemm-contact" x2="0.28" y2="1">
+      <stop offset="0.00" stop-color="#fee4b1"/>
+      <stop offset="1.00" stop-color="#ffdda6"/>
+    </linearGradient>
+  </defs>
+  <rect width="2173" height="724" fill="#fff" stroke="none"/>
+  <g stroke="#032143" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="3">
+  <g id="gemm-stack">
+    <path fill="#d8e8f4" d="M20.6 471.6L152 328.6H502.4V377.8L378.3 522.1H20.6Z"/>
+    <path fill="#bfd8ea" d="M378.3 471.6L501.7 329.2L502.4 377.8L378.3 522.1Z" stroke="none"/>
+    <path d="M379 465.5L493.6 332" stroke="#e0edf6" stroke-width="7.1"/>
+    <path d="M378.3 471.6V522.1"/>
+    <path d="M20.6 471.6L152 328.6H502.4V377.8L378.3 522.1H20.6Z" stroke-width="6.3"/>
+    <path fill="#c7dced" d="M20.6 413.4L152 266.4H502.1V313.2L378.4 457.4H20.6Z"/>
+    <path fill="#bfd6e8" d="M378.4 413.4L501.6 266.9L502.1 313.2L378.4 457.4Z" stroke="none"/>
+    <path d="M379 409.1L494.2 270.5" stroke="#dfebf6" stroke-width="7.2"/>
+    <path d="M378.4 413.4V457.4"/>
+    <path d="M20.6 413.4L152 266.4H502.1V313.2L378.4 457.4H20.6Z" stroke-width="6.3"/>
+    <path fill="url(#gemm-stack-front)" d="M20.3 354.3L151.6 199.4H501.4V250.4L378.3 401.9H20.3Z"/>
+    <path fill="url(#gemm-stack-side)" d="M378.3 354.3L501.4 199.4V250.4L378.3 401.9Z"/>
+    <path fill="url(#gemm-stack-top)" d="M20.3 354.3L151.6 199.4H501.4L378.3 354.3Z"/>
+    <path d="M221.4 199.4L96.6 354.3M289.6 199.4L167.2 354.3M358.6 199.4L237.7 354.3M427.4 199.4L307.2 354.3M118.1 238.7H469.9M86.5 276.2H440.3M54.4 314H410.4" stroke-width="2.5"/>
+    <path d="M20.3 354.3L151.6 199.4H501.4V250.4L378.3 401.9H20.3Z" stroke-width="6"/>
+  </g>
+  <path id="gemm-arrows" fill="#042448" stroke="none" d="M532.2 355.4H613.8V337.5L647.6 358.2L613.8 379.7V362.3H532.2Q529.8 362.3 529.8 360V357.8Q529.8 355.4 532.2 355.4ZM1462.6 355.4H1548.1V337.5L1582.9 358.4L1548.1 379.7V362.3H1462.6Q1460.3 362.3 1460.3 360V357.8Q1460.3 355.4 1462.6 355.4Z"/>
+  <g id="gemm-tiles">
+  <g>
+    <path fill="url(#gemm-chip-side)" d="M623.5 432.8L722.3 277.6H939.7V302.6L847.7 456.9H623.5Z"/>
+    <path fill="url(#gemm-chip-front)" d="M623.5 432.8H846.9L847.7 456.9H623.5Z"/>
+    <path fill="url(#gemm-chip-top)" d="M623.5 432.8L722.3 277.6H939.7L846.9 432.8Z"/>
+    <path d="M766.7 277.6L671 432.8M809.5 277.6L714.3 432.8M851.7 277.6L757.9 432.8M893.8 277.6L801.1 432.8M702.2 309.1H920.9M682.6 339.9H902.4M663.1 370.6H884.1M643.5 401.4H865.7" stroke-width="2.5"/>
+    <path d="M623.5 432.8L722.3 277.6H939.7V302.6L847.7 456.9H623.5Z" stroke-width="4.9"/>
+  </g>
+  <g>
+    <path fill="url(#gemm-gold-side)" d="M886.9 433L982.9 277.8H1201.2V302.8L1112.1 457.1H886.9Z"/>
+    <path fill="url(#gemm-gold-front)" d="M886.9 433H1111.3L1112.1 457.1H886.9Z"/>
+    <path fill="url(#gemm-gold)" d="M886.9 433L982.9 277.8H1201.2L1111.3 433Z"/>
+    <path d="M1027.2 277.8L934.6 433M1069.5 277.8L978.6 433M1112.5 277.8L1021.8 433M1155.2 277.8L1065 433M963.4 309.3H1183M944.4 340.1H1165.1M925.4 370.8H1147.3M906.3 401.6H1129.5" stroke-width="2.5"/>
+    <path d="M886.9 433L982.9 277.8H1201.2V302.8L1112.1 457.1H886.9Z" stroke-width="4.9"/>
+  </g>
+  <g>
+    <path fill="url(#gemm-chip-side)" d="M1151.2 433.4L1245.2 278.2H1464.5V303.2L1378 457.5H1151.2Z"/>
+    <path fill="url(#gemm-chip-front)" d="M1151.2 433.4H1377.2L1378 457.5H1151.2Z"/>
+    <path fill="url(#gemm-chip-top)" d="M1151.2 433.4L1245.2 278.2H1464.5L1377.2 433.4Z"/>
+    <path d="M1290.7 278.2L1198.8 433.4M1333 278.2L1243.1 433.4M1376 278.2L1287 433.4M1418.9 278.2L1330.4 433.4M1226.1 309.7H1446.8M1207.5 340.5H1429.5M1188.9 371.2H1412.2M1170.2 402H1394.9" stroke-width="2.5"/>
+    <path d="M1151.2 433.4L1245.2 278.2H1464.5V303.2L1378 457.5H1151.2Z" stroke-width="4.9"/>
+  </g>
+  </g>
+  <g id="gemm-accelerator">
+    <path fill="url(#gemm-chip-side)" d="M1550.5 463.1L1696 201H2147Q2159.4 201 2159.4 212.5V274Q2159.4 279.4 2157.1 284.4L2076.8 510.2Q2073.7 520 2062 520H1564.1Q1550.5 519.9 1550.5 507.9Z"/>
+    <path fill="url(#gemm-chip-front)" d="M1550.5 459.9L2069.4 458.5L2070.7 517.9L2062 520H1564.1Q1550.5 519.9 1550.5 507.9Z"/>
+    <path fill="url(#gemm-contact)" d="M1630.6 517.2V485.9h22.7v31.3ZM1681.3 517.2V485.9h22.7v31.3ZM1731.6 517.2V485.9h22.7v31.3ZM1782.5 517.2V485.9h22.7v31.3ZM1833.4 517.2V485.9h22.7v31.3ZM1884 517.2V485.9h22.7v31.3ZM1934.9 517.2V485.9h22.7v31.3ZM1985.6 517.2V485.9h22.7v31.3Z"/>
+    <path fill="url(#gemm-chip-top)" d="M1552.1 456L1686 208.7Q1689.9 201 1699.2 201H2146.8Q2163 201 2158.2 216.2L2069.9 458Q2064.7 471.9 2053.3 471.9H1564.8Q1545.5 471.9 1552.1 456Z" stroke-width="5.7"/>
+    <path d="M1550.5 462.8Q1550.5 458.8 1553.7 453.1L1685.8 208.9Q1689.9 201 1699.2 201H2146.8Q2159.4 201 2159.4 212.5V274Q2159.4 279.4 2157.1 284.4L2076.8 510.2Q2073.7 520 2062 520H1564.1Q1550.5 519.9 1550.5 507.9Z" stroke-width="6"/>
+    <path fill="#a3cae6" d="M1604.9 425.9L1706.2 235Q1709.7 228.4 1716.2 228.4H2106.7Q2115.9 228.4 2112.8 236.7L2042.9 427.3Q2040.1 435.3 2032.1 435.3H1610.4Q1600.5 435.3 1604.9 425.9Z" stroke-width="3.25"/>
+    <g stroke-width="2.75">
+    <g>
+      <path fill="#ffb450" d="M1695.7 287L1718.4 244H1800.9l1.1 16.4L1781.2 299.3Q1780.4 301 1778.4 301H1696.5Z"/>
+      <path fill="url(#gemm-die-front)" d="M1695.7 287H1778.8L1779.8 301H1696.5Z"/>
+      <path fill="url(#gemm-die-top)" d="M1695.7 287L1717.6 246.1Q1718.4 244 1721.7 244H1800.9L1778.8 287Z"/>
+    </g>
+    <g>
+      <path fill="#ffb450" d="M1791.7 287L1812.5 244H1895.1l1.1 16.4L1877.1 299.3Q1876.3 301 1874.3 301H1792.5Z"/>
+      <path fill="url(#gemm-die-front)" d="M1791.7 287H1874.7L1875.7 301H1792.5Z"/>
+      <path fill="url(#gemm-die-top)" d="M1791.7 287L1811.7 246.1Q1812.5 244 1815.8 244H1895.1L1874.7 287Z"/>
+    </g>
+    <g>
+      <path fill="#ffb450" d="M1887.7 287L1906.9 244H1990.1l1.1 16.4L1973.6 299.3Q1972.8 301 1970.8 301H1888.5Z"/>
+      <path fill="url(#gemm-die-front)" d="M1887.7 287H1971.2L1972.2 301H1888.5Z"/>
+      <path fill="url(#gemm-die-top)" d="M1887.7 287L1906.1 246.1Q1906.9 244 1910.2 244H1990.1L1971.2 287Z"/>
+    </g>
+    <g>
+      <path fill="#ffb450" d="M1984.2 287L2001.4 244H2085.3l1.1 16.4L2069.7 299.3Q2068.9 301 2066.9 301H1985Z"/>
+      <path fill="url(#gemm-die-front)" d="M1984.2 287H2067.3L2068.3 301H1985Z"/>
+      <path fill="url(#gemm-die-top)" d="M1984.2 287L2000.6 246.1Q2001.4 244 2004.7 244H2085.3L2067.3 287Z"/>
+    </g>
+    <g>
+      <path fill="#ffb450" d="M1666.2 346.6L1688.7 302.7H1773.6l1.1 16.4L1754 358.8Q1753.2 360.5 1751.2 360.5H1667Z"/>
+      <path fill="url(#gemm-die-front)" d="M1666.2 346.6H1751.6L1752.6 360.5H1667Z"/>
+      <path fill="url(#gemm-die-top)" d="M1666.2 346.6L1687.9 304.8Q1688.7 302.7 1692 302.7H1773.6L1751.6 346.6Z"/>
+    </g>
+    <g>
+      <path fill="#ffb450" d="M1764.8 346.6L1786 302.7H1870.6l1.1 16.4L1851.9 358.8Q1851.1 360.5 1849.1 360.5H1765.6Z"/>
+      <path fill="url(#gemm-die-front)" d="M1764.8 346.6H1849.5L1850.5 360.5H1765.6Z"/>
+      <path fill="url(#gemm-die-top)" d="M1764.8 346.6L1785.2 304.8Q1786 302.7 1789.3 302.7H1870.6L1849.5 346.6Z"/>
+    </g>
+    <g>
+      <path fill="#ffb450" d="M1863.1 346.6L1882.8 302.7H1967.7l1.1 16.4L1950.7 358.8Q1949.9 360.5 1947.9 360.5H1863.9Z"/>
+      <path fill="url(#gemm-die-front)" d="M1863.1 346.6H1948.3L1949.3 360.5H1863.9Z"/>
+      <path fill="url(#gemm-die-top)" d="M1863.1 346.6L1882 304.8Q1882.8 302.7 1886.1 302.7H1967.7L1948.3 346.6Z"/>
+    </g>
+    <g>
+      <path fill="#ffb450" d="M1961.7 346.6L1979.4 302.7H2064.6l1.1 16.4L2049.3 358.8Q2048.5 360.5 2046.5 360.5H1962.5Z"/>
+      <path fill="url(#gemm-die-front)" d="M1961.7 346.6H2046.9L2047.9 360.5H1962.5Z"/>
+      <path fill="url(#gemm-die-top)" d="M1961.7 346.6L1978.6 304.8Q1979.4 302.7 1982.7 302.7H2064.6L2046.9 346.6Z"/>
+    </g>
+    <g>
+      <path fill="#ffb450" d="M1636.1 406.9L1658.9 362.5H1746.2l1.1 16.4L1725.9 420.1Q1725.1 421.8 1723.1 421.8H1636.9Z"/>
+      <path fill="url(#gemm-die-front)" d="M1636.1 406.9H1723.5L1724.5 421.8H1636.9Z"/>
+      <path fill="url(#gemm-die-top)" d="M1636.1 406.9L1658.1 364.6Q1658.9 362.5 1662.2 362.5H1746.2L1723.5 406.9Z"/>
+    </g>
+    <g>
+      <path fill="#ffb450" d="M1736.9 406.9L1757.7 362.5H1845.5l1.1 16.4L1826.6 420.1Q1825.8 421.8 1823.8 421.8H1737.7Z"/>
+      <path fill="url(#gemm-die-front)" d="M1736.9 406.9H1824.2L1825.2 421.8H1737.7Z"/>
+      <path fill="url(#gemm-die-top)" d="M1736.9 406.9L1756.9 364.6Q1757.7 362.5 1761 362.5H1845.5L1824.2 406.9Z"/>
+    </g>
+    <g>
+      <path fill="#ffb450" d="M1837.6 406.9L1857 362.5H1944.4l1.1 16.4L1927.2 420.1Q1926.4 421.8 1924.4 421.8H1838.4Z"/>
+      <path fill="url(#gemm-die-front)" d="M1837.6 406.9H1924.8L1925.8 421.8H1838.4Z"/>
+      <path fill="url(#gemm-die-top)" d="M1837.6 406.9L1856.2 364.6Q1857 362.5 1860.3 362.5H1944.4L1924.8 406.9Z"/>
+    </g>
+    <g>
+      <path fill="#ffb450" d="M1938.1 406.9L1956.6 362.5H2043.2l1.1 16.4L2027.6 420.1Q2026.8 421.8 2024.8 421.8H1938.9Z"/>
+      <path fill="url(#gemm-die-front)" d="M1938.1 406.9H2025.2L2026.2 421.8H1938.9Z"/>
+      <path fill="url(#gemm-die-top)" d="M1938.1 406.9L1955.8 364.6Q1956.6 362.5 1959.9 362.5H2043.2L2025.2 406.9Z"/>
+    </g>
+    </g>
+  </g>
+</g>
+</svg>

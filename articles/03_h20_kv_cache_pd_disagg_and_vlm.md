@@ -54,7 +54,9 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 | `gpu_only`（仅 GPU） | 8,192 | 65,280 | 0.00% | 1,951.76 | 3,111.68 | 5.92 | 36.82 | 16.20 |
 | **`gpu_host`（GPU + 8 GiB Host）** | **8,192** | **65,280** | **99.61%** | **413.74** | **804.72** | **5.86** | **5.94** | **23.64** |
 
-![单卡 NVIDIA H20 多级 KV Cache 实测：TTFT 降幅与 TPOT 干扰消除](../assets/figures/fig8_h20_kv_cache_multitier.png)
+![单卡 NVIDIA H20 多级 KV Cache 实测：TTFT 降幅与 TPOT 干扰消除](../assets/figures/fig8_h20_kv_cache_multitier.svg)
+
+*图 8　单卡 H20 上的 Qwen2.5-7B-Instruct（BF16）测试。4K 和 8K 表示输入长度，降幅以无前缀缓存为基线。*
 
 表 1 里最直观的结果是：**当工作集大于 GPU KV 上限时，`gpu_only` 几乎完全失效**。因为顺序回放每一轮都会在旧前缀再次被访问之前把它从 `24,576`-token 的 LRU 槽位里挤出去，命中率归零，TTFT 和无缓存基线几乎一模一样（`904.65 vs 899.72 ms`、`1,951.76 vs 1,950.89 ms`）。
 
@@ -117,7 +119,9 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 
 两组数字很能说明问题：第一，`page_size = 16` 和 `64` 的主机内存水位几乎没差（`11.84 vs 11.89 GiB`，运行峰值 `23.64 vs 23.66 GiB`）；第二，Host 配额从 `8 GiB` 加到 `16 GiB` 时，冷启动 RSS 直接涨了 **`+7.50 GiB`**，基本按 1:1 预占物理内存。线上容器经常给 CPU 内存配额卡得比较紧，如果直接沿用外部 KV 缓存框架动辄数百 GiB 甚至 1 TiB 的默认预留，服务在冷启动加载模型权重叠加缓存池初始化时很容易直接被 OOM Killer 干掉，必须按「容器内存限额 − 模型加载峰值 RSS − 安全余量」倒推配额。
 
-![分页对齐损失、主机内存水位实测与 H20 集群 PD 分离配比推导](../assets/figures/fig9_h20_page_rss_and_pd_sizing.png)
+![分页对齐损失、主机内存水位实测与 H20 集群 PD 分离配比推导](../assets/figures/fig9_h20_page_rss_and_pd_sizing.svg)
+
+*图 9　前两栏为单卡 H20 实测值，右栏为一阶模型估算的预填充与解码卡数比。*
 
 ### 3.3 分布式外部 KV Cache 的租约静默过期与健康检查假阳性
 

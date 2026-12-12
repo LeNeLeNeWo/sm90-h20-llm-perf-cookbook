@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2170" height="725" viewBox="0 0 2170 725">
+  <defs>
+    <linearGradient id="fuse-surface" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#c9e0f2"/><stop offset="0.5" stop-color="#cbe1f2"/><stop offset="1" stop-color="#c8dff1"/></linearGradient>
+    <linearGradient id="fuse-edge" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#9cc6e4"/><stop offset="0.5" stop-color="#a0c9e5"/><stop offset="1" stop-color="#99c4e3"/></linearGradient>
+    <linearGradient id="fuse-slot" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#9ac5e4"/><stop offset="1" stop-color="#99c3e2"/></linearGradient>
+    <linearGradient id="fuse-side" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#92bfdf"/><stop offset="1" stop-color="#98c6e5"/></linearGradient>
+    <linearGradient id="fuse-gold" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#ffdfac"/><stop offset="0.5" stop-color="#fee1af"/><stop offset="1" stop-color="#fee2b0"/></linearGradient>
+    <linearGradient id="fuse-gold-edge" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#fdcd7d"/><stop offset="1" stop-color="#fecf80"/></linearGradient>
+    <linearGradient id="fuse-gold-slot" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#ffd480"/><stop offset="1" stop-color="#fcd285"/></linearGradient>
+    <linearGradient id="fuse-gold-side" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#f6c376"/><stop offset="1" stop-color="#facb78"/></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="2170" height="725" fill="#fff"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 0) scale(1 1)">
+  <path d="M20 444V476Q20 485.2 30.5 485.2H304.1Q312.2 485.2 316.2 480.4L313.9 446Z" fill="url(#fuse-edge)"/>
+  <path d="M314.4 445V482L416.2 316Q417.6 313.3 417.6 310V278Z" fill="url(#fuse-side)"/>
+  <path d="M20 444V476Q20 485.2 30.5 485.2H304.1Q313 485.2 317 479L415.65 317.2 Q417.6 314.9 417.6 309.5V278" fill="none" stroke="#022649" stroke-width="6.55"/>
+  <path d="M314.64 447V481.6" fill="none" stroke="#022649" stroke-width="3.7"/>
+  <path d="M21.1 440.6L125.1 276.35Q128.5 270.18 138.6 270.18H406.45Q421.1 270.18 416.26 282.67L315.87 445.95Q312.93 451.92 302 451.92H30.53Q16.3 451.92 21.1 440.6Z" fill="url(#fuse-surface)" stroke="#022649" stroke-width="6.55"/>
+  <rect x="0" y="0" width="220.25" height="16.48" rx="8.24" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.62 1 145.2 302.6)"/>
+  <rect x="0" y="0" width="221" height="16.38" rx="8.19" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.62 1 114.52 350.6)"/>
+  <rect x="0" y="0" width="220.75" height="16.44" rx="8.22" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.625 1 84.3 398.85)"/>
+  </g>
+  <g transform="translate(352.53 0) scale(1 1)">
+  <path d="M20 444V476Q20 485.2 30.5 485.2H304.1Q312.2 485.2 316.2 480.4L313.9 446Z" fill="url(#fuse-gold-edge)"/>
+  <path d="M314.4 445V482L416.2 316Q417.6 313.3 417.6 310V278Z" fill="url(#fuse-gold-side)"/>
+  <path d="M20 444V476Q20 485.2 30.5 485.2H304.1Q313 485.2 317 479L415.65 317.2 Q417.6 314.9 417.6 309.5V278" fill="none" stroke="#022649" stroke-width="6.55"/>
+  <path d="M314.64 447V481.6" fill="none" stroke="#022649" stroke-width="3.7"/>
+  <path d="M21.1 440.6L125.1 276.35Q128.5 270.18 138.6 270.18H406.45Q421.1 270.18 416.26 282.67L315.87 445.95Q312.93 451.92 302 451.92H30.53Q16.3 451.92 21.1 440.6Z" fill="url(#fuse-gold)" stroke="#022649" stroke-width="6.55"/>
+  <rect x="0" y="0" width="220.25" height="16.48" rx="8.24" fill="url(#fuse-gold-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.62 1 145.2 302.6)"/>
+  <rect x="0" y="0" width="221" height="16.38" rx="8.19" fill="url(#fuse-gold-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.62 1 114.52 350.6)"/>
+  <rect x="0" y="0" width="220.75" height="16.44" rx="8.22" fill="url(#fuse-gold-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.625 1 84.3 398.85)"/>
+  </g>
+  <g transform="translate(705.05 0) scale(0.984 1)">
+  <path d="M20 444V476Q20 485.2 30.5 485.2H304.1Q312.2 485.2 316.2 480.4L313.9 446Z" fill="url(#fuse-edge)"/>
+  <path d="M314.4 445V482L416.2 316Q417.6 313.3 417.6 310V278Z" fill="url(#fuse-side)"/>
+  <path d="M20 444V476Q20 485.2 30.5 485.2H304.1Q313 485.2 317 479L415.65 317.2 Q417.6 314.9 417.6 309.5V278" fill="none" stroke="#022649" stroke-width="6.55"/>
+  <path d="M314.64 447V481.6" fill="none" stroke="#022649" stroke-width="3.7"/>
+  <path d="M21.1 440.6L125.1 276.35Q128.5 270.18 138.6 270.18H406.45Q421.1 270.18 416.26 282.67L315.87 445.95Q312.93 451.92 302 451.92H30.53Q16.3 451.92 21.1 440.6Z" fill="url(#fuse-surface)" stroke="#022649" stroke-width="6.55"/>
+  <rect x="0" y="0" width="220.25" height="16.48" rx="8.24" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.62 1 145.2 302.6)"/>
+  <rect x="0" y="0" width="221" height="16.38" rx="8.19" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.62 1 114.52 350.6)"/>
+  <rect x="0" y="0" width="220.75" height="16.44" rx="8.22" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.625 1 84.3 398.85)"/>
+  </g>
+  <path d="M1117.7 366.86H1213.62" fill="none" stroke="#022649" stroke-width="8.2"/>
+  <path d="M1212.62 341.91l41.1 24.95-41.1 24.95Z" fill="#022649"/>
+  <g id="fuse-integrated">
+  <path d="M1236.12 440.8V486.5Q1236.12 502.8 1254.2 502.8H2058Q2071 502.8 2076 496L2075.3 440Z" fill="url(#fuse-edge)"/>
+  <path d="M2075.33 440.3V496.7L2154.78 331.75Q2156.2 328.33 2156.2 324.3V270Z" fill="url(#fuse-side)"/>
+  <rect x="1335.68" y="469.14" width="23.38" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1389" y="469.14" width="23.67" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1437.7" y="469.14" width="19.47" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1465.75" y="469.14" width="24.25" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1521.5" y="469.14" width="24.85" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1576.7" y="469.14" width="23.85" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1630.58" y="469.14" width="24.32" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1684.45" y="469.14" width="24.13" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1738.5" y="469.14" width="24.36" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1794.13" y="469.14" width="24.37" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1849.62" y="469.14" width="23.84" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1904.46" y="469.14" width="23.6" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <rect x="1958.52" y="469.14" width="23.98" height="30.94" fill="url(#fuse-gold)" stroke="#022649" stroke-width="2.65"/>
+  <path d="M1236.12 440.8V486.5Q1236.12 502.8 1254.2 502.8H2058Q2074.56 502.8 2079.4 491.45L2154.1 333.26Q2156.2 328.28 2156.2 324.3V270" fill="none" stroke="#022649" stroke-width="6.55"/>
+  <path d="M2075.45 442.98V496.7" fill="none" stroke="#022649" stroke-width="3.75"/>
+  <path d="M1238.21 435.9L1339.24 266Q1346.25 254.01 1364.92 254.01H2134.22Q2161.9 254.01 2154.45 277.48L2078.32 441.8Q2073.15 455.2 2050.78 455.2H1255.65Q1230.58 455.2 1238.21 435.9Z" fill="url(#fuse-surface)" stroke="#022649" stroke-width="6.58"/>
+  <path d="M1286.18 418.04L1364.22 287.8Q1367.3 281.98 1379.64 281.98H2104.97Q2117.64 281.98 2113.16 290.49L2048.22 419.36Q2045.15 426.5 2032.19 426.5H1295.1Q1281.68 426.5 1286.18 418.04Z" fill="url(#fuse-surface)" stroke="#022649" stroke-width="4.47"/>
+  <path d="M1616.72 282.07H1867.38L1783.18 426.46H1531.6Z" fill="url(#fuse-gold)" stroke="#022649" stroke-width="3.56"/>
+  <rect x="0" y="0" width="192.5" height="14.1" rx="7.05" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.57 1 1383.2 305.7)"/>
+  <rect x="0" y="0" width="196" height="14.15" rx="7.075" fill="url(#fuse-gold-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.57 1 1629.95 305.66)"/>
+  <rect x="0" y="0" width="197.2" height="14.1" rx="7.05" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.57 1 1882.6 305.76)"/>
+  <rect x="0" y="0" width="193.24" height="14.57" rx="7.285" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.57 1 1356.65 347.44)"/>
+  <rect x="0" y="0" width="195.07" height="14.57" rx="7.285" fill="url(#fuse-gold-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.57 1 1605.72 347.44)"/>
+  <rect x="0" y="0" width="199.1" height="14.57" rx="7.285" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.57 1 1856.75 347.44)"/>
+  <rect x="0" y="0" width="192.19" height="14.25" rx="7.125" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.57 1 1330.98 389.86)"/>
+  <rect x="0" y="0" width="194.08" height="14.25" rx="7.125" fill="url(#fuse-gold-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.57 1 1580.1 389.86)"/>
+  <rect x="0" y="0" width="199.24" height="14.25" rx="7.125" fill="url(#fuse-slot)" stroke="#022649" stroke-width="2.1" transform="matrix(1 0 -0.57 1 1831.95 389.86)"/>
+  </g>
+  </g>
+</svg>

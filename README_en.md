@@ -4,7 +4,7 @@
 
 Practical performance analysis notes, hardware-verified benchmarks, Roofline & paired `ABBAAB` scripts, and upstream PR case studies for serving large language models on **NVIDIA H20 SXM (SM90, 96 GB HBM3, 4.0 TB/s, 148 TFLOPS BF16)**.
 
-![NVIDIA H20 Measured Summary: 9 Upstream PR Speedups](assets/figures/en/fig7_h20_cookbook_overview_summary.png)
+![NVIDIA H20 Measured Summary: 9 Upstream PR Speedups](assets/figures/en/fig7_h20_cookbook_overview_summary.svg)
 
 ---
 
@@ -63,12 +63,13 @@ python3 benchmarks/abbaab_harness.py
 # 3. Run unit tests
 python3 -m unittest discover -s benchmarks -p "test_*.py" -v
 
-# 4. Export the nine figures in Chinese and English as PNG and self-contained SVG.
+# 4. Export both language editions as native SVGs and PNG previews.
+python3 -m pip install numpy matplotlib resvg-py
 python3 scripts/generate_figures.py
 python3 scripts/generate_figures_en.py
 ```
 
-Figures 2 and 4 reuse the full-resolution concept PNGs in both formats. The other seven figures combine 300 dpi PNG exports with SVG versions that keep chart marks and text outlines as vectors. Each SVG embeds its artwork.
+Each edition uses nine numbered figures and three supplementary diagrams. The articles link to self-contained SVGs with outlined lettering. The script reads the original vector artwork from `assets/figure-art/*.svg` and `assets/figures/**/concept_*.svg`. The PNGs are previews. To regenerate the Chinese plots, use a CJK font such as Hiragino Sans GB or Noto Sans CJK SC.
 
 ```text
 sm90-h20-llm-perf-cookbook/
@@ -82,7 +83,7 @@ sm90-h20-llm-perf-cookbook/
 │       ├── 01_h20_roofline_and_sm90_pitfalls.md
 │       ├── 02_h20_decode_zero_copy_and_fusion.md
 │       └── 03_h20_kv_cache_pd_disagg_and_vlm.md
-├── assets/figure-art/                     # Header artwork for the seven data figures
+├── assets/figure-art/                     # Vector artwork for the seven data figures
 ├── assets/figures/                        # Chinese figures fig1–fig9 (PNG + SVG)
 │   └── en/                                # English figures fig1–fig9 (PNG + SVG)
 ├── benchmarks/

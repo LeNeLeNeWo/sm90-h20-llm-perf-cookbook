@@ -21,7 +21,7 @@
 
 > 说明：本篇涉及的 8 项 PR 均已在 NVIDIA H20 真机通过单元测试与精度门禁，目前处于各上游仓库的社区审稿阶段；首页索引表会随合并状态同步更新。
 
-![解码开销的四个来源：隐式拷贝、多次启动、冗余内核工作与重复调度](../assets/figures/fig4_decode_four_antipatterns.png)
+![解码开销的四个来源：隐式拷贝、多次启动、冗余内核工作与重复调度](../assets/figures/fig4_decode_four_antipatterns.svg)
 
 ---
 
@@ -29,7 +29,7 @@
 
 在 Python + Triton 混合代码里，最容易埋下带宽浪费的地方是「接口防卫性拷贝」：底层内核其实已经接收了步长（stride），或者加两三个步长参数就能原位读取非连续视图，但外层 wrapper 为了省事直接调用 `.contiguous()`，或者在非连续转置结果上调 `.reshape()` 静默触发整张量设备内拷贝（`Memcpy DtoD` / `aten::copy_`）。在带宽受限区，一次多余拷贝直接把读写流量翻倍，外加一次额外的 Kernel Launch（原理对比见下图）。
 
-![直接读取跨步张量：线性解码 QKV 切片与 3D 专家权重量化跳过临时拷贝直接原位读取](../assets/figures/concept_strided_zero_copy.png)
+![直接读取跨步张量：线性解码 QKV 切片与 3D 专家权重量化跳过临时拷贝直接原位读取](../assets/figures/concept_strided_zero_copy.svg)
 
 ### 2.1 `vLLM #72208`：Bailing 线性注意力解码的步长直读与直写
 
@@ -92,7 +92,9 @@ x.storage.data.transpose(axis, -1).reshape(-1, x.shape[axis])
 | `2 × 14336 × 4096`（Mixtral-8x7B down） | MXFP4 | 1297.63 → 652.61（**1.99×**） | 1348.96 → 725.58（**1.86×**） |
 | `4 × 2880 × 2880`（GPT-OSS-20B down） | MXFP8 | 297.38 → 119.55（**2.49×**） | 350.81 → 195.26（**1.80×**） |
 
-![步长感知零拷贝优化在 NVIDIA H20 上的延迟对比](../assets/figures/fig5_zero_copy_speedup_h20.png)
+![步长感知零拷贝优化在 NVIDIA H20 上的延迟对比](../assets/figures/fig5_zero_copy_speedup_h20.svg)
+
+*图 5　两组实验均在 H20 上用 CUDA Graph 回放计时。横轴为延迟（μs），每行右侧标出相对基线的加速比。*
 
 ### 2.3 `FlagGems #11108`：2D 行填充 ReGLU 零拷贝与 L2 清空前后对比
 
@@ -118,7 +120,7 @@ x.storage.data.transpose(axis, -1).reshape(-1, x.shape[axis])
 
 除了消掉整张量拷贝之外，第 3–5 节讨论的另外四项小批量减负手段可以统一归结为四类动作——融合元数据内核、特化高频 Top-1 归约、剪除冗余调度候选与跳过全覆盖写前的清零（见下图原理总览，实测汇总见图 6）。
 
-![减少小批量解码开销：融合元数据内核、特化 Top-1、剪除调度候选与跳过冗余清零](../assets/figures/concept_small_batch_overhead_reduction.png)
+![减少小批量解码开销：融合元数据内核、特化 Top-1、剪除调度候选与跳过冗余清零](../assets/figures/concept_small_batch_overhead_reduction.svg)
 
 MoE 分组 GEMM 和自定义 Mask Attention 在主算子跑之前，通常要先算一小批元数据（专家块调度表 `block_schedule`、分段打包偏移 `packed_indptr`）。数据量往往只有几百字节到几 KB，按大批量通用思路拆成两三个核或者几步 PyTorch 操作，在小批量下就会出现「启动和空转比干活还慢」。
 
@@ -212,7 +214,7 @@ MoE 分组 GEMM 和自定义 Mask Attention 在主算子跑之前，通常要先
 | FP8 gate/up（TP4） | `33 × 512 × 7168` | 19.81 | 17.68 | **1.12×** |
 | FP8 gate/up（大批量对照） | `4096 × 2048 × 7168` | 460.27 | 460.18 | 1.00× |
 
-![小批量调度融合、Top-1 特化归约、清零消除与 Eager Dispatch 剪枝实测](../assets/figures/fig6_small_batch_launch_fusion.png)
+![小批量调度融合、Top-1 特化归约、清零消除与 Eager Dispatch 剪枝实测](../assets/figures/fig6_small_batch_launch_fusion.svg)
 
 ---
 
@@ -220,7 +222,7 @@ MoE 分组 GEMM 和自定义 Mask Attention 在主算子跑之前，通常要先
 
 图 7 把上、中两篇涉及的 9 项 NVIDIA H20 实测优化汇总到同一张总览图里：
 
-![NVIDIA H20 实测汇总：9 项推理引擎与算子库 PR 加速比一览](../assets/figures/fig7_h20_cookbook_overview_summary.png)
+![NVIDIA H20 实测汇总：9 项推理引擎与算子库 PR 加速比一览](../assets/figures/fig7_h20_cookbook_overview_summary.svg)
 
 在 H20 上拿到一份解码慢的 `nsys` 报告时，按下面五个步骤从外往里排查，效率最高：
 

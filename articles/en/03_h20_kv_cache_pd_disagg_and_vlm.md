@@ -54,7 +54,9 @@ Table 1 and Figure 8 report end-to-end latencies (including client-to-server que
 | `gpu_only` | 8,192 | 65,280 | 0.00% | 1,951.76 | 3,111.68 | 5.92 | 36.82 | 16.20 |
 | **`gpu_host` (8 GiB)** | **8,192** | **65,280** | **99.61%** | **413.74** | **804.72** | **5.86** | **5.94** | **23.64** |
 
-![Single-H20 Multi-Tier KV Cache: TTFT Drop and Prefill-Decode TPOT Relief](../../assets/figures/en/fig8_h20_kv_cache_multitier.png)
+![Single-H20 Multi-Tier KV Cache: TTFT Drop and Prefill-Decode TPOT Relief](../../assets/figures/en/fig8_h20_kv_cache_multitier.svg)
+
+*Figure 8. SGLang serving Qwen2.5-7B-Instruct in BF16 on one H20. The 4K and 8K labels give input lengths. The baseline has no prefix cache.*
 
 First, once the active working set exceeds GPU capacity, **`gpu_only` collapses to 0.00% hit rate**: sequential replay evicts every prefix from the `24,576`-token LRU pool before its next reuse, leaving `gpu_only` indistinguishable from disabling caching altogether (`904.65 vs 899.72 ms`, `1,951.76 vs 1,950.89 ms`).
 
@@ -113,7 +115,9 @@ Table 4 and Figure 9(b) show process-tree cold-start and full-run peak RSS (summ
 
 Two facts stand out: `page_size = 16` vs. `64` has negligible RSS impact (`11.84 vs 11.89 GiB` startup; `23.64 vs 23.66 GiB` peak), whereas doubling Host DRAM quota from `8 → 16 GiB` lifts cold-start RSS by **`+7.50 GiB`** (nearly 1:1). Leaving oversized default host-cache reservations (hundreds of GiB to 1 TiB) inside memory-capped containers reliably triggers cold-start OOM kills during weight loading; always size host cache backward from `cgroup_limit - model_load_peak_rss - safety_headroom`.
 
-![Page Alignment Sensitivity, Host RSS Watermarks & H20 P:D Ratio Model](../../assets/figures/en/fig9_h20_page_rss_and_pd_sizing.png)
+![Page Alignment Sensitivity, Host RSS Watermarks & H20 P:D Ratio Model](../../assets/figures/en/fig9_h20_page_rss_and_pd_sizing.svg)
+
+*Figure 9. Panels (a) and (b) report measurements on one H20. Panel (c) estimates the prefill-to-decode GPU ratio with a first-order model.*
 
 ### 3.3 Silent Lease Expiration & Health-Check False Positives in External KV Clusters
 

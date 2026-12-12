@@ -40,7 +40,7 @@ $$I_{\text{ridge}} = \frac{P_{\text{peak}}}{B_{\text{HBM}}} \quad (\text{FLOP/By
 
 把 H20 和 H100 逐项相除，关系很直白：HBM 容量是 `1.20×`，带宽是 `1.19×`，BF16/FP8 峰值算力是 `0.15×`，结果 BF16 拐点从 `295.2 FLOP/B` 掉到 `37.0 FLOP/B`（约 `0.13×`）。
 
-![H20 与 H100 的 BF16 Roofline。H20 的实测拐点约为 47.1 FLOP/B，位于批量 32 和 64 之间。](../assets/figures/fig1_h100_vs_h20_roofline.png)
+![H20 与 H100 的 BF16 Roofline。H20 的实测拐点约为 47.1 FLOP/B，位于批量 32 和 64 之间。](../assets/figures/fig1_h100_vs_h20_roofline.svg)
 
 *图 1　左图浅黄色区间内，理论模型预测 H20 受算力限制，H100 受带宽限制。圆点对应 12 组驱逐 L2 后的 GEMM 测量，图底部另列两组不驱逐 L2 的对照。*
 
@@ -88,7 +88,7 @@ $$I_{\text{GEMM}}(M, N, K) = \frac{MNK}{MK + KN + MN}$$
 
 做算子优化时，如果计时方式不干净，测出来的“提速 10%”很可能只是 GPU 频率波动或者 L2 缓存残留。我们在 H20 上反反复复踩过三类坑，最后把微基准评测固定成四条硬原则，并在 [`benchmarks/abbaab_harness.py`](../benchmarks/abbaab_harness.py) 中实现了对称配对 `ABBAAB` 与 `256 MiB` L2 驱逐框架（图 2）。
 
-![短内核如何计时：前置输出校验、256 MiB L2 缓存控制、对称交错 ABBAAB 与 Eager / CUDA Graph 双模式汇报](../assets/figures/fig2_abbaab_methodology.png)
+![短内核如何计时：前置输出校验、256 MiB L2 缓存控制、对称交错 ABBAAB 与 Eager / CUDA Graph 双模式汇报](../assets/figures/fig2_abbaab_methodology.svg)
 
 ### 3.1 为什么必须做 256 MiB L2 清空，且不同形状表现不同
 
@@ -155,7 +155,7 @@ print(format_result_markdown(res))
 
 校验函数读错了属性，误杀了完全合法的 Marlin 配置。下图对比了名义均分和实际分片的边界。最终源码只改了两处。
 
-![Hopper 上的整块分片与后端选择：均分边界（720）会切碎 32 通道量化块，实际整块分片（736/736/736/672）严格对齐](../assets/figures/concept_hopper_whole_block_sharding.png)
+![Hopper 上的整块分片与后端选择：均分边界（720）会切碎 32 通道量化块，实际整块分片（736/736/736/672）严格对齐](../assets/figures/concept_hopper_whole_block_sharding.svg)
 
 ```python
 # 1. python/sglang/srt/layers/quantization/marlin_utils.py
@@ -190,7 +190,9 @@ if server_args.moe_runner_backend == "auto":
 | 512 | Eager | **0.9397**（p90 0.9501） | 1.0920（p90 1.1186） | 0.86× | 0.85× |
 | 1024 | Eager | **1.4052**（p90 1.5086） | 1.4667（p90 1.4843） | 0.96× | 0.96× |
 
-![Marlin 相对 flashinfer_mxfp4 在 4×H20 上的加速比。六组 CUDA Graph 解码结果均高于 1×，两组 Eager 预填充结果均低于 1×。](../assets/figures/fig3_sglang_54712_marlin_sm90.png)
+![Marlin 相对 flashinfer_mxfp4 在 4×H20 上的加速比。六组 CUDA Graph 解码结果均高于 1×，两组 Eager 预填充结果均低于 1×。](../assets/figures/fig3_sglang_54712_marlin_sm90.svg)
+
+*图 3　gpt-oss-120b 的 MXFP4 MoE 在 4 张 H20 上运行，TP = 4。左图计入 AllReduce，右图只计内核耗时。*
 
 表里的反转点正好验证了第 2 节的 Roofline 边界：
 - **`M ≤ 128`（典型 Decode 区间）**：128 个专家配合 `top_k=4`，哪怕 `M = 128`，平均每个专家也只分到 `4` 个 Token，算术强度远低于 H20 的 `~47 FLOP/B` 实测拐点。此时受限于权重加载与寄存器反量化，Marlin 靠小块 Split-K 和紧凑反量化拿到 **1.31×–1.47×** 的纯核提速；即便摊上不可省的 TP4 AllReduce 通信，单层端到端仍有 **1.08×–1.28×** 的稳定收益。

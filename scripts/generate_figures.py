@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Export the nine bilingual figures as PNGs and self-contained SVGs.
+"""Export title-free bilingual SVG figures and raster previews.
 
-Numbers, labels and plot geometry come from the measurements or stated model.
-The AI illustrations are reused at their native resolution in Figures 2 and 4,
-and as header artwork above the data plots in the remaining figures.
+The measured panels and model use native data coordinates. Concept artwork
+and the small top-right illustrations are standalone vector masters.
 """
 
 from __future__ import annotations
 
-import base64
+import io
 import json
 import re
 import shutil
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, Tuple
 
@@ -23,7 +23,6 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch
 import numpy as np
-from PIL import Image
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_JSON = ROOT_DIR / "benchmarks" / "data" / "h20_part3_results.json"
@@ -90,61 +89,85 @@ def despine(ax, *, keep_right: bool = False) -> None:
         ax.spines["right"].set_visible(False)
 
 
+def preview(source: Path, dpi: int = 96) -> None:
+    """Render the complete SVG. The PNG is a fallback, never a drawing input."""
+    import resvg_py
+
+    data = resvg_py.svg_to_bytes(svg_path=str(source), dpi=dpi, skip_system_fonts=True)
+    source.with_suffix(".png").write_bytes(data)
+
+
 def save_fig(fig: plt.Figure, out_dir: Path, stem: str, prefix: str = "") -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    png_path = out_dir / f"{stem}.png"
     svg_path = out_dir / f"{stem}.svg"
-    fig.savefig(png_path, dpi=300, bbox_inches="tight", pad_inches=0.16, facecolor=C["white"])
-    fig.savefig(svg_path, dpi=300, bbox_inches="tight", pad_inches=0.16,
+    # Keep the original viewport so the plots stay at the same coordinates.
+    header = fig.axes[0]
+    artwork = ROOT_DIR / "assets" / "figure-art" / header.get_label()
+    x, _, width, _ = header.get_position().bounds
+    pad = 0.16
+    left = 72 * (pad + x * fig.get_figwidth())
+    span = 72 * width * fig.get_figwidth()
+    sw = header.get_xlim()[1]
+    crop, bottom = header.get_ylim()
+    # Convert the standalone artwork viewport to an inline group. Preserve its
+    # local gradients and inherited stroke styles, with no image reference.
+    art = ET.parse(artwork).getroot()
+    art.tag = "g"
+    for attr in ("width", "height", "viewBox"):
+        art.attrib.pop(attr, None)
+    scale = span / sw
+    top = 72 * pad - crop * scale
+    art.set("transform", f"translate({left} {top}) scale({scale})")
+    ET.register_namespace("", "http://www.w3.org/2000/svg")
+    ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+    mark = (
+        f'<defs><clipPath id="art-window"><rect x="{left}" y="{72 * pad}" '
+        f'width="{span}" height="{(bottom - crop) * scale}"/></clipPath></defs>\n'
+        f'<g id="illustration" clip-path="url(#art-window)">\n'
+        f'{ET.tostring(art, encoding="unicode")}\n</g>'
+    )
+    stream = io.StringIO()
+    fig.savefig(stream, format="svg", bbox_inches="tight", pad_inches=pad,
                 facecolor=C["white"], metadata={"Date": None})
-    # Matplotlib includes runtime object identifiers in non-rectangular clip
-    # paths even with a fixed hashsalt. Give each clip a stable, local name.
-    svg = svg_path.read_text(encoding="utf-8")
+    plt.close(fig)
+    svg = stream.getvalue()
+    # Stabilize Matplotlib's non-rectangular clip IDs across interpreter runs.
     for i, name in enumerate(re.findall(r'<clipPath id="([^"]+)">', svg)):
         svg = svg.replace(f'id="{name}"', f'id="clip{i}"')
         svg = svg.replace(f'url(#{name})', f'url(#clip{i})')
+    svg = svg.replace("</svg>", mark + "\n</svg>")
     svg_path.write_text(re.sub(r"[ \t]+\n", "\n", svg), encoding="utf-8")
-    plt.close(fig)
-    print(f"Saved {prefix}{png_path.name} + {prefix}{svg_path.name}")
+    preview(svg_path, dpi=300)
+    print(f"Saved {prefix}{stem}.svg + {prefix}{stem}.png")
 
 
 def export_concept(out_dir: Path, source: str, stem: str, prefix: str) -> None:
-    """Keep numbered exports identical to the concept plates used in the articles."""
-    original = out_dir / f"concept_{source}.png"
-    with Image.open(original) as im:
-        width, height = im.size
-    shutil.copyfile(original, out_dir / f"{stem}.png")
-    data = base64.b64encode(original.read_bytes()).decode("ascii")
-    svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-        f'width="{width}" height="{height}" viewBox="0 0 {width} {height}">\n'
-        f'  <image width="{width}" height="{height}" xlink:href="data:image/png;base64,{data}"/>\n'
-        '</svg>\n'
-    )
-    (out_dir / f"{stem}.svg").write_text(svg, encoding="utf-8")
-    print(f"Saved {prefix}{stem}.png + {prefix}{stem}.svg")
+    """Use the same path-only source under the numbered and descriptive names."""
+    original = out_dir / f"concept_{source}.svg"
+    preview(original)
+    for ext in (".svg", ".png"):
+        shutil.copyfile(original.with_suffix(ext), out_dir / f"{stem}{ext}")
+    print(f"Saved {prefix}{stem}.svg + {prefix}{stem}.png")
 
 
 def heading_fonts():
     available = {font.name for font in font_manager.fontManager.ttflist}
-    cjk = ("Songti SC", "Noto Serif CJK SC", "Hiragino Sans GB", "Arial Unicode MS")
+    cjk = ("Songti SC", "Noto Serif CJK SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Arial Unicode MS")
     return ["STIXGeneral"] + [name for name in cjk if name in available]
 
 
-def measurement_figure(
-    title: str, subtitle: str, artwork: str, headings: Tuple[str, ...]
-) -> plt.Figure:
+def measurement_figure(artwork: str, headings: Tuple[str, ...]) -> plt.Figure:
     fig = plt.figure(figsize=(12.8, 7.45))
     heading = dict(family=heading_fonts(), weight="bold", color=C["navy"], va="center")
-    fig.text(0.012, 0.919, title, fontsize=29, **heading)
-    fig.text(0.014, 0.855, subtitle, fontsize=12.6, color=C["ink"], va="center")
 
-    # The generated drawings have ample white space above and below the subject.
-    art = plt.imread(ROOT_DIR / "assets" / "figure-art" / artwork)
-    header = fig.add_axes([0.58, 0.814, 0.414, 0.163])
-    header.imshow(art)
-    margin = 0.18 if artwork in ("gpu_overview.png", "cache_pages.png", "cache_tiers.png") else 0.24
-    header.set_ylim((1 - margin) * len(art), margin * len(art))
+    # Retain the original top-right vignette and its source coordinates.
+    source = ET.parse(ROOT_DIR / "assets" / "figure-art" / artwork).getroot()
+    _, _, sw, sh = map(float, source.get("viewBox").split())
+    header = fig.add_axes([0.58, 0.814, 0.414, 0.163], label=artwork)
+    margin = 0.18 if artwork in ("gpu_overview.svg", "cache_pages.svg", "cache_tiers.svg") else 0.24
+    header.set_xlim(0, sw)
+    header.set_ylim(margin * sh, (1 - margin) * sh)
+    header.set_aspect("equal")
     header.set_axis_off()
 
     gap = 0.016
@@ -189,10 +212,7 @@ def make_fig1_roofline(lang: str, out_dir: Path, prefix: str) -> None:
     ridge = max(compute) / max(bandwidth)
 
     fig = measurement_figure(
-        "H20 与 H100 的 BF16 Roofline" if zh else "BF16 rooflines on H20 and H100",
-        (f"H20 实测拐点约为 {ridge:.1f} FLOP/B，位于 M = 32 与 64 之间。"
-         if zh else f"The H20 empirical ridge is at {ridge:.1f} FLOP/B, between M = 32 and 64."),
-        "gemm_tiles.png",
+        "gemm_tiles.svg",
         ("(a)  理论上限与 H20 实测值", "(b)  H20 的算力与带宽") if zh else
         ("(a)  Rooflines and H20 measurements", "(b)  H20 throughput by batch size"),
     )
@@ -284,9 +304,7 @@ def make_fig2_abbaab(lang: str, out_dir: Path, prefix: str) -> None:
 def make_fig3_sglang_54712(lang: str, out_dir: Path, prefix: str) -> None:
     zh = lang == "zh"
     fig = measurement_figure(
-        "Marlin 在 4×H20 上的加速边界" if zh else "Marlin speedups on four H20s",
-        "gpt-oss-120b   ·   MXFP4 MoE   ·   TP = 4   ·   SGLang #54712",
-        "moe_shards.png",
+        "moe_shards.svg",
         ("(a)  单层端到端（含 AllReduce）", "(b)  纯 MoE 内核") if zh else
         ("(a)  Full layer with AllReduce", "(b)  MoE kernel only"),
     )
@@ -377,10 +395,7 @@ def keys(fig, x, y, entries, size=12):
 def make_fig5_zero_copy(lang: str, out_dir: Path, prefix: str) -> None:
     zh = lang == "zh"
     fig = measurement_figure(
-        "H20 上的零拷贝加速" if zh else "Zero-copy speedups on H20",
-        "CUDA Graph 回放    ·    基线与优化后的延迟（μs）" if zh else
-        "CUDA Graph replay    ·    Baseline and optimized latency (μs)",
-        "strided_lanes.png",
+        "strided_lanes.svg",
         ("(a)  线性解码   ·   vLLM #72208", "(b)  专家权重量化   ·   Triton #13196") if zh else
         ("(a)  Linear decode   ·   vLLM #72208", "(b)  Expert quantization   ·   Triton #13196"),
     )
@@ -423,10 +438,7 @@ def make_fig5_zero_copy(lang: str, out_dir: Path, prefix: str) -> None:
 def make_fig6_fusion_dispatch(lang: str, out_dir: Path, prefix: str) -> None:
     zh = lang == "zh"
     fig = measurement_figure(
-        "H20 小批量解码加速" if zh else "Small-batch decoding on H20",
-        "内核融合、特化与调度剪枝    ·    相对各自基线的加速比" if zh else
-        "Fusion, specialization and dispatch pruning    ·    Measured speedups",
-        "kernel_fusion.png",
+        "kernel_fusion.svg",
         ("(a)  MoE 元数据融合", "(b)  Top-1 归约特化", "(c)  扫描、剪枝与消零") if zh else
         ("(a)  MoE metadata fusion", "(b)  Top-1 specialization", "(c)  Scan, pruning and zero-fill"),
     )
@@ -482,10 +494,7 @@ def make_fig6_fusion_dispatch(lang: str, out_dir: Path, prefix: str) -> None:
 def make_fig7_overview(lang: str, out_dir: Path, prefix: str) -> None:
     zh = lang == "zh"
     fig = measurement_figure(
-        "H20 推理优化实测总览" if zh else "H20 inference benchmarks",
-        "9 项优化    ·    6 个开源项目    ·    NVIDIA Hopper SM90" if zh else
-        "9 optimizations    ·    6 open-source projects    ·    NVIDIA Hopper SM90",
-        "gpu_overview.png",
+        "gpu_overview.svg",
         ("上游 PR" if zh else "Upstream PR",),
     )
     # Representative cases from Parts 1–2. #54712 is a full TP4 layer including
@@ -533,9 +542,7 @@ def make_fig8_kv_cache_multitier(lang: str, out_dir: Path, prefix: str) -> None:
     rows = json.loads(DATA_JSON.read_text(encoding="utf-8"))["experiments"]["B"]["rows"]
     by_key = {(r["cache"], r["isl"]): r for r in rows}
     fig = measurement_figure(
-        "分级 KV 缓存与推理延迟" if zh else "Latency with tiered KV caching",
-        "Qwen2.5-7B-Instruct    ·    BF16    ·    1 × H20    ·    SGLang",
-        "cache_tiers.png",
+        "cache_tiers.svg",
         ("(a)  首个 Token 延迟   ·   TTFT (ms)", "(b)  每个输出 Token 延迟   ·   TPOT (ms)") if zh else
         ("(a)  Time to first token   ·   TTFT (ms)", "(b)  Time per output token   ·   TPOT (ms)"),
     )
@@ -579,10 +586,7 @@ def make_fig9_page_rss_and_pd_sizing(lang: str, out_dir: Path, prefix: str) -> N
     zh = lang == "zh"
     raw = json.loads(DATA_JSON.read_text(encoding="utf-8"))["experiments"]["B"]
     fig = measurement_figure(
-        "缓存分页与 PD 配比" if zh else "KV paging and P:D sizing",
-        "单卡 H20 实测（a、b）    ·    集群一阶模型（c）" if zh else
-        "Single-H20 measurements (a, b)    ·    First-order cluster model (c)",
-        "cache_pages.png",
+        "cache_pages.svg",
         ("(a)  前缀命中率损失", "(b)  主机 RSS 峰值", "(c)  预填充与解码配比") if zh else
         ("(a)  Prefix hit-rate loss", "(b)  Peak host RSS", "(c)  Prefill / decode ratio"),
     )
@@ -662,6 +666,8 @@ def generate_all(lang: str = "zh") -> None:
     out_dir = ROOT_DIR / "assets" / "figures" if lang == "zh" else ROOT_DIR / "assets" / "figures" / "en"
     prefix = "" if lang == "zh" else "en/"
 
+    for name in ("hopper_whole_block_sharding", "strided_zero_copy", "small_batch_overhead_reduction"):
+        preview(out_dir / f"concept_{name}.svg")
     make_fig1_roofline(lang, out_dir, prefix)
     make_fig2_abbaab(lang, out_dir, prefix)
     make_fig3_sglang_54712(lang, out_dir, prefix)

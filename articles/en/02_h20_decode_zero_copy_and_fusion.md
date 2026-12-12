@@ -21,7 +21,7 @@ None of these require writing raw PTX. Most take 20–60 lines of clean code, pr
 
 > Note: All eight PRs in this part passed unit tests and numerical verification on NVIDIA H20 hardware and are currently under upstream review; the root README tracks merge status.
 
-![Four sources of H20 decode overhead. Strided reads bypass copies, fused scans combine launches, full overwrites and top-1 specialize kernel work, and single-wave dispatch prunes multi-CTA cluster layouts.](../../assets/figures/en/fig4_decode_four_antipatterns.png)
+![Four sources of H20 decode overhead. Strided reads bypass copies, fused scans combine launches, full overwrites and top-1 specialize kernel work, and single-wave dispatch prunes multi-CTA cluster layouts.](../../assets/figures/en/fig4_decode_four_antipatterns.svg)
 
 *Figure 4.* The top row covers implicit copies (vLLM #72208, Triton #13196 and FlagGems #11108) and multiple launches (Triton #13143 and FlashInfer #10444). The lower left shows two independent optimizations, skipping zero-fill before a full overwrite (vLLM #73278) and specializing top-1 (SGLang #55711). The lower right shows single-wave dispatch pruning (DeepGEMM #560).
 
@@ -31,7 +31,7 @@ None of these require writing raw PTX. Most take 20–60 lines of clean code, pr
 
 In Python/Triton codebases, bandwidth waste most often starts as a defensive `.contiguous()` in a wrapper even when the underlying kernel already takes strides (or needs only a handful of stride arguments to read strided views in place). In a memory-bound kernel, one extra device-to-device copy (`Memcpy DtoD` / `aten::copy_`) adds a full read plus a full write of the tensor along with an extra kernel launch (illustrated below for both linear decode and 3D expert quantization).
 
-![Reading strided tensors in place: skipping temporary copies in linear decode QKV slices and 3D MoE expert quantization](../../assets/figures/en/concept_strided_zero_copy.png)
+![Reading strided tensors in place: skipping temporary copies in linear decode QKV slices and 3D MoE expert quantization](../../assets/figures/en/concept_strided_zero_copy.svg)
 
 ### 2.1 `vLLM #72208`: Strided In-Place Reads & Writes in Bailing Linear Decode
 
@@ -92,7 +92,9 @@ Adding `_downcast_to_mxfp_batched` for `axis=1` with `uint8` MXFP scales maps th
 | `2 × 14336 × 4096` (Mixtral-8x7B down) | MXFP4 | 1297.63 → 652.61 (**1.99×**) | 1348.96 → 725.58 (**1.86×**) |
 | `4 × 2880 × 2880` (GPT-OSS-20B down) | MXFP8 | 297.38 → 119.55 (**2.49×**) | 350.81 → 195.26 (**1.80×**) |
 
-![Zero-Copy Stride Optimizations on NVIDIA H20](../../assets/figures/en/fig5_zero_copy_speedup_h20.png)
+![Zero-Copy Stride Optimizations on NVIDIA H20](../../assets/figures/en/fig5_zero_copy_speedup_h20.svg)
+
+*Figure 5. Both panels show CUDA Graph replay latency on H20 in microseconds. The value on the right of each row gives the speedup over its baseline.*
 
 ### 2.3 `FlagGems #11108`: 2D Row-Padded ReGLU & Direct L2-Flush Contrast
 
@@ -118,7 +120,7 @@ Compare the first two columns on `1024 × 8192` BF16 (`16 MB` < Hopper's `50 MiB
 
 Beyond removing tensor copies, Sections 3–5 cover four complementary small-batch mechanisms—fusing tiny metadata launches, specializing `K == 1` top-1 reduction, pruning redundant eager dispatch candidates, and skipping redundant zero-fill on full-overwrite workspaces (overview below; measured speedups in Figure 6).
 
-![Removing work from small-batch decode: fuse metadata launches, specialize top-1, prune dispatch candidates, and skip redundant zero-fill](../../assets/figures/en/concept_small_batch_overhead_reduction.png)
+![Removing work from small-batch decode: fuse metadata launches, specialize top-1, prune dispatch candidates, and skip redundant zero-fill](../../assets/figures/en/concept_small_batch_overhead_reduction.svg)
 
 Before MoE grouped GEMM or custom-mask Attention executes, engines assemble tiny scheduling arrays (`block_schedule`, `packed_indptr`) weighing only hundreds of bytes to a few KB. Splitting this work across `memset` plus multi-step PyTorch ops causes launch overhead and idle CTAs to outweigh actual math at small decode batch sizes.
 
@@ -208,7 +210,7 @@ Hoisting validation to `cluster = 1 × 1` before expanding valid `2 × 1` / `1 �
 | FP8 gate/up (TP4) | `33 × 512 × 7168` | 19.81 | 17.68 | **1.12×** |
 | FP8 gate/up (large-batch control) | `4096 × 2048 × 7168` | 460.27 | 460.18 | 1.00× |
 
-![Small-Batch Fusion, Top-1 Specialization, Zero-Init Removal & Eager Dispatch Pruning on H20](../../assets/figures/en/fig6_small_batch_launch_fusion.png)
+![Small-Batch Fusion, Top-1 Specialization, Zero-Init Removal & Eager Dispatch Pruning on H20](../../assets/figures/en/fig6_small_batch_launch_fusion.svg)
 
 ---
 
@@ -216,7 +218,7 @@ Hoisting validation to `cluster = 1 × 1` before expanding valid `2 × 1` / `1 �
 
 Figure 7 collects all nine verified H20 kernel/engine PRs from Parts 1 and 2 on a single scale:
 
-![NVIDIA H20 Measured Summary: 9 Upstream PR Speedups](../../assets/figures/en/fig7_h20_cookbook_overview_summary.png)
+![NVIDIA H20 Measured Summary: 9 Upstream PR Speedups](../../assets/figures/en/fig7_h20_cookbook_overview_summary.svg)
 
 When triaging a slow H20 decode `nsys` trace, working outside-in through these five checks usually catches the fastest wins first:
 

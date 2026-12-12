@@ -4,7 +4,7 @@
 
 面向 **NVIDIA H20 SXM（SM90, 96 GB HBM3, 4.0 TB/s, 148 TFLOPS BF16）** 的大模型推理性能分析报告（上、中、下全三篇）、真机基准数据、Roofline 与配对 ABBAAB 复现脚本，以及提交至主流推理引擎与算子库的上游优化实践汇总。
 
-![NVIDIA H20 实测汇总：9 项推理引擎与算子库 PR 加速比一览](assets/figures/fig7_h20_cookbook_overview_summary.png)
+![NVIDIA H20 实测汇总：9 项推理引擎与算子库 PR 加速比一览](assets/figures/fig7_h20_cookbook_overview_summary.svg)
 
 ---
 
@@ -63,12 +63,13 @@ python3 benchmarks/abbaab_harness.py
 # 3. 运行单元测试
 python3 -m unittest discover -s benchmarks -p "test_*.py" -v
 
-# 4. 导出中英文图 1–9，包含 PNG 和内嵌插图的 SVG。
+# 4. 导出两个语言版本的原生 SVG 和 PNG 预览图。
+python3 -m pip install numpy matplotlib resvg-py
 python3 scripts/generate_figures.py
 python3 scripts/generate_figures_en.py
 ```
 
-图 2、图 4 直接使用原分辨率的概念插图，SVG 内嵌对应的 PNG。其余七张图导出为 300 DPI PNG 和 SVG，SVG 中的数据图形和文字轮廓均为矢量，题头插图内嵌在文件中。
+每个语言版本有 9 张编号图和 3 张补充示意图。正文直接引用独立 SVG，图中文字已转为路径。脚本从 `assets/figure-art/*.svg` 和 `assets/figures/**/concept_*.svg` 读取矢量原稿，PNG 仅供预览。重新生成中文图表时可使用冬青黑体简体中文或思源黑体（Noto Sans CJK SC）。
 
 ```text
 sm90-h20-llm-perf-cookbook/
@@ -82,7 +83,7 @@ sm90-h20-llm-perf-cookbook/
 │       ├── 01_h20_roofline_and_sm90_pitfalls.md
 │       ├── 02_h20_decode_zero_copy_and_fusion.md
 │       └── 03_h20_kv_cache_pd_disagg_and_vlm.md
-├── assets/figure-art/                     # 七张数据图的题头插图
+├── assets/figure-art/                     # 七张数据图的矢量插图
 ├── assets/figures/                        # 中文图表 fig1–fig9 (PNG + SVG)
 │   └── en/                                # English figures fig1–fig9 (PNG + SVG)
 ├── benchmarks/
