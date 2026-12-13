@@ -28,7 +28,7 @@ Default tiling parameters, kernel dispatch thresholds, and quantization backend 
 | :--- | :--- | :--- | :--- |
 | **Part 1** | [Roofline Bounds, Benchmarking & MXFP4 MoE Routing](articles/en/01_h20_roofline_and_sm90_pitfalls.md) | [Roofline 特征、基准测试方法与 MXFP4 MoE 路由修复](articles/01_h20_roofline_and_sm90_pitfalls.md) | H100 vs H20 Roofline, **14-point H20 BF16 GEMM sweep & L2 flush controls**, paired ABBAAB protocol, merged [`SGLang #54712`](https://github.com/sgl-project/sglang/pull/54712) deep dive (Figs. 1–3) |
 | **Part 2** | [Decode Hot-Path Zero-Copy, Fusion & Specialization](articles/en/02_h20_decode_zero_copy_and_fusion.md) | [Decode 热路径的拷贝消除、调度融合与算子特化](articles/02_h20_decode_zero_copy_and_fusion.md) | Four classes of decode overhead outside core GEMM, 8 upstream PR code diffs & H20 benchmarks, profiling checklist (Figs. 4–7) |
-| **Part 3** | [Multi-Tier KV Cache, PD Sizing & System Co-Design](articles/en/03_h20_kv_cache_pd_disagg_and_vlm.md) | [多级 KV Cache 实测、PD 分离配比分析与系统协同](articles/03_h20_kv_cache_pd_disagg_and_vlm.md) | **Single-H20 multi-tier KV Cache measurements** (TTFT p50 `−68.0% / −78.8%`, TPOT p95 `−82.7% / −83.8%`), per-wave admission forensics, `page_size=16/64` alignment, Host RSS, P:D sizing & `veRL #8954` (Figs. 8–9) |
+| **Part 3** | [Multi-Tier KV Cache, 24-GPU PD Disaggregation & Co-Design](articles/en/03_h20_kv_cache_pd_disagg_and_vlm.md) | [多级 KV Cache、跨机 24 卡 PD 分离实测与系统协同](articles/03_h20_kv_cache_pd_disagg_and_vlm.md) | **Single-H20 multi-tier KV Cache** (TTFT p50 `−68.0% / −78.8%`, TPOT p95 `−82.7% / −83.8%`), **3-node `24×H20` (RoCE) & `3×H20` PD disaggregation sweeps (31,200 requests)**, `page_size=16/64` alignment, Host RSS & `veRL #8954` (Figs. 8–10) |
 
 ---
 
@@ -69,7 +69,7 @@ python3 scripts/generate_figures.py
 python3 scripts/generate_figures_en.py
 ```
 
-Each edition uses nine numbered figures and three supplementary diagrams. The articles link to self-contained SVGs with outlined lettering. The script reads the original vector artwork from `assets/figure-art/*.svg` and `assets/figures/**/concept_*.svg`. The PNGs are previews. To regenerate the Chinese plots, use a CJK font such as Hiragino Sans GB or Noto Sans CJK SC.
+Each edition uses ten numbered figures and three supplementary diagrams. The articles link to self-contained SVGs with outlined lettering. The script reads the original vector artwork from `assets/figure-art/*.svg` and `assets/figures/**/concept_*.svg`. The PNGs are previews. To regenerate the Chinese plots, use a CJK font such as Hiragino Sans GB or Noto Sans CJK SC.
 
 ```text
 sm90-h20-llm-perf-cookbook/
@@ -83,11 +83,11 @@ sm90-h20-llm-perf-cookbook/
 │       ├── 01_h20_roofline_and_sm90_pitfalls.md
 │       ├── 02_h20_decode_zero_copy_and_fusion.md
 │       └── 03_h20_kv_cache_pd_disagg_and_vlm.md
-├── assets/figure-art/                     # Vector artwork for the seven data figures
-├── assets/figures/                        # Chinese figures fig1–fig9 (PNG + SVG)
-│   └── en/                                # English figures fig1–fig9 (PNG + SVG)
+├── assets/figure-art/                     # Vector artwork for the nine data figures
+├── assets/figures/                        # Chinese figures fig1–fig10 (PNG + SVG)
+│   └── en/                                # English figures fig1–fig10 (PNG + SVG)
 ├── benchmarks/
-│   ├── data/h20_part3_results.json        # Sanitized raw H20 runs (Exps B & C + Exp A block record)
+│   ├── data/h20_part3_results.json        # Sanitized raw H20 runs (Exp A 3/24-GPU PD + Exp B KV + Exp C Roofline)
 │   ├── roofline_h20.py
 │   ├── abbaab_harness.py
 │   └── test_benchmarks.py

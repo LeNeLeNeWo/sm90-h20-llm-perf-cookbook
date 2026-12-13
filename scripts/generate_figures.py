@@ -91,10 +91,16 @@ def despine(ax, *, keep_right: bool = False) -> None:
 
 def preview(source: Path, dpi: int = 96) -> None:
     """Render the complete SVG. The PNG is a fallback, never a drawing input."""
-    import resvg_py
+    try:
+        import resvg_py
 
-    data = resvg_py.svg_to_bytes(svg_path=str(source), dpi=dpi, skip_system_fonts=True)
-    source.with_suffix(".png").write_bytes(data)
+        data = resvg_py.svg_to_bytes(svg_path=str(source), dpi=dpi, skip_system_fonts=True)
+        source.with_suffix(".png").write_bytes(data)
+    except ModuleNotFoundError:
+        import fitz
+
+        doc = fitz.open(str(source))
+        doc[0].get_pixmap(dpi=dpi, alpha=False).save(str(source.with_suffix(".png")))
 
 
 def save_fig(fig: plt.Figure, out_dir: Path, stem: str, prefix: str = "") -> None:
@@ -164,7 +170,7 @@ def measurement_figure(artwork: str, headings: Tuple[str, ...]) -> plt.Figure:
     source = ET.parse(ROOT_DIR / "assets" / "figure-art" / artwork).getroot()
     _, _, sw, sh = map(float, source.get("viewBox").split())
     header = fig.add_axes([0.58, 0.814, 0.414, 0.163], label=artwork)
-    margin = 0.18 if artwork in ("gpu_overview.svg", "cache_pages.svg", "cache_tiers.svg") else 0.24
+    margin = 0.18 if artwork in ("gpu_overview.svg", "cache_pages.svg", "cache_tiers.svg", "pd_roce.svg") else 0.24
     header.set_xlim(0, sw)
     header.set_ylim(margin * sh, (1 - margin) * sh)
     header.set_aspect("equal")
@@ -661,6 +667,102 @@ def make_fig9_page_rss_and_pd_sizing(lang: str, out_dir: Path, prefix: str) -> N
     save_fig(fig, out_dir, "fig9_h20_page_rss_and_pd_sizing", prefix)
 
 
+def make_fig10_pd_24gpu_roce(lang: str, out_dir: Path, prefix: str) -> None:
+    zh = lang == "zh"
+    rows = json.loads(DATA_JSON.read_text(encoding="utf-8"))["experiments"]["A"]["rows_24gpu"]
+    by_tk = {(r["topology"], r["target_qps"]): r for r in rows}
+    qps = [16, 32, 48, 64]
+    x = np.arange(len(qps))
+
+    fig = measurement_figure(
+        "pd_roce.svg",
+        ("(a)  首字延迟 · TTFT P95", "(b)  解码尾延迟 · TPOT P99", "(c)  达标吞吐 · SLO Goodput") if zh else
+        ("(a)  First token · TTFT P95", "(b)  Decode tail · TPOT P99", "(c)  SLO goodput"),
+    )
+
+    styles = [
+        ("colocated_24gpu", "gray", "s", "--"),
+        ("pd_12p12d_24gpu", "amber", "^", "-."),
+        ("pd_16p8d_24gpu", "blue", "o", "-"),
+    ]
+
+    # Panel (a): TTFT P95 across QPS 16 -> 64
+    ax = fig.add_axes([0.052, 0.204, 0.246, 0.398])
+    style_measurement_axis(ax)
+    for topo, c, mk, ls in styles:
+        ys = [by_tk[topo, q]["ttft_p95_ms"] for q in qps]
+        ax.plot(x, ys, color=C[c + "_line"], ls=ls, lw=2.3, marker=mk, ms=6.2,
+                mfc=C[c + "_fill"], mec=C["navy"] if c == "blue" else C[c + "_line"], mew=1.2, zorder=4)
+    for idx_q, topo, c, dx, dy, ha in [
+        (1, "pd_16p8d_24gpu", "blue", 4, -14, "left"),
+        (1, "colocated_24gpu", "gray", -4, 9, "right"),
+        (3, "pd_16p8d_24gpu", "blue", 0, -14, "center"),
+        (3, "colocated_24gpu", "gray", 0, -13, "center"),
+        (3, "pd_12p12d_24gpu", "amber", 0, 11, "center"),
+    ]:
+        val = by_tk[topo, qps[idx_q]]["ttft_p95_ms"]
+        ax.annotate(f"{val:.0f}", (idx_q, val), xytext=(dx, dy), textcoords="offset points",
+                    ha=ha, va="center", family="STIXGeneral", weight="bold", fontsize=11.8,
+                    color=C[c + "_line"])
+    ax.set_xticks(x, [str(q) for q in qps])
+    ax.set_xlim(-0.32, 3.38)
+    ax.set_ylim(100, 685)
+    ax.set_yticks([150, 300, 450, 600])
+    ax.set_xlabel("总设定请求率（QPS）" if zh else "Target cluster QPS", fontsize=11.5)
+    ax.text(0, 1.02, "TTFT P95 (ms)", transform=ax.transAxes, va="bottom", fontsize=10.8)
+
+    # Panel (b): TPOT P99 vs 50 ms/tok SLO ceiling
+    ax = fig.add_axes([0.388, 0.204, 0.246, 0.398])
+    style_measurement_axis(ax)
+    ax.axhspan(50, 62, facecolor="#FFF4D9", zorder=0)
+    ax.axhline(50, color=C["amber_line"], linestyle=":", lw=1.35, zorder=2)
+    ax.text(1.85, 48.0, "SLO = 50 ms", fontsize=10.6, weight="bold", color=C["amber_line"], ha="center", va="top")
+    for topo, c, mk, ls in styles:
+        ys = [by_tk[topo, q]["tpot_p99_ms"] for q in qps]
+        ax.plot(x, ys, color=C[c + "_line"], ls=ls, lw=2.3, marker=mk, ms=6.2,
+                mfc=C[c + "_fill"], mec=C["navy"] if c == "blue" else C[c + "_line"], mew=1.2, zorder=4)
+    for topo, c, dx, dy, ha in [
+        ("colocated_24gpu", "gray", 0, 10, "center"),
+        ("pd_16p8d_24gpu", "blue", 0, 10, "center"),
+        ("pd_12p12d_24gpu", "amber", 0, -13, "center"),
+    ]:
+        val = by_tk[topo, 64]["tpot_p99_ms"]
+        ax.annotate(f"{val:.1f}", (3, val), xytext=(dx, dy), textcoords="offset points",
+                    ha=ha, va="center", family="STIXGeneral", weight="bold", fontsize=11.8,
+                    color=C[c + "_line"])
+    ax.set_xticks(x, [str(q) for q in qps])
+    ax.set_xlim(-0.32, 3.38)
+    ax.set_ylim(0, 62)
+    ax.set_yticks([0, 15, 30, 45, 60])
+    ax.set_xlabel("总设定请求率（QPS）" if zh else "Target cluster QPS", fontsize=11.5)
+    ax.text(0, 1.02, "TPOT P99 (ms/tok)", transform=ax.transAxes, va="bottom", fontsize=10.8)
+
+    # Panel (c): SLO Goodput (req/s) across QPS 16, 32, 48, 64
+    ax = fig.add_axes([0.697, 0.204, 0.272, 0.432])
+    horizontal_axis(ax, 72, [0, 20, 40, 60], rows=4)
+    ax.set_ylim(-0.46, 3.82)
+    for i, q in enumerate(qps):
+        y = 3 - i
+        ax.text(0, y + 0.50, f"Target = {q} req/s" if not zh else f"设定流量  {q} req/s",
+                va="center", fontsize=11.3, color=C["navy"])
+        for j, (topo, c, _, _) in enumerate(styles):
+            pos = y + (1 - j) * 0.23
+            gp = by_tk[topo, q]["slo_goodput_rps"]
+            ax.barh(pos, gp, height=0.185, fc=C[c + "_fill"], ec=C[c + "_line"], lw=1.0)
+            ax.text(gp + 1.0, pos, f"{gp:.2f}", va="center", fontsize=10.4,
+                    family="STIXGeneral", weight="bold" if c != "gray" else "normal",
+                    color=C["navy"] if c != "gray" else C["muted"],
+                    bbox=dict(fc="white", ec="none", pad=0.08))
+    ax.set_xlabel("达标有效吞吐（req/s）" if zh else "SLO goodput (req/s)", fontsize=11.5)
+
+    keys(fig, 0.5, 0.04, [
+        ("gray", "24×混布（Colocated）" if zh else "24×Colocated"),
+        ("amber", "12P12D（1:1 均衡）" if zh else "12P12D (1:1)"),
+        ("blue", "16P8D（2:1 偏预填充）" if zh else "16P8D (2:1)"),
+    ])
+    save_fig(fig, out_dir, "fig10_h20_pd_24gpu_roce", prefix)
+
+
 def generate_all(lang: str = "zh") -> None:
     configure_style(lang)
     out_dir = ROOT_DIR / "assets" / "figures" if lang == "zh" else ROOT_DIR / "assets" / "figures" / "en"
@@ -677,7 +779,8 @@ def generate_all(lang: str = "zh") -> None:
     make_fig7_overview(lang, out_dir, prefix)
     make_fig8_kv_cache_multitier(lang, out_dir, prefix)
     make_fig9_page_rss_and_pd_sizing(lang, out_dir, prefix)
-    print(f"All 9 publication figures ({lang}) generated in {out_dir}")
+    make_fig10_pd_24gpu_roce(lang, out_dir, prefix)
+    print(f"All 10 publication figures ({lang}) generated in {out_dir}")
 
 
 if __name__ == "__main__":

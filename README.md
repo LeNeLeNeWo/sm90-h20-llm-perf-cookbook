@@ -28,7 +28,7 @@
 | :--- | :--- | :--- | :--- |
 | **上篇 / Part 1** | [Roofline 特征、基准测试方法与 MXFP4 MoE 路由修复](articles/01_h20_roofline_and_sm90_pitfalls.md) | [Roofline Bounds, Benchmarking & MXFP4 MoE Routing](articles/en/01_h20_roofline_and_sm90_pitfalls.md) | H100 vs H20 Roofline、**14 组 H20 BF16 GEMM 实测与 L2 驱逐对照**、ABBAAB 规范、已合入主干的 [`SGLang #54712`](https://github.com/sgl-project/sglang/pull/54712)（图 1–3） |
 | **中篇 / Part 2** | [Decode 热路径的拷贝消除、调度融合与算子特化](articles/02_h20_decode_zero_copy_and_fusion.md) | [Decode Hot-Path Zero-Copy, Fusion & Specialization](articles/en/02_h20_decode_zero_copy_and_fusion.md) | 四类解码热路径开销定量分析、8 项上游 PR 改造与 H20 实测对照表、排查清单（图 4–7） |
-| **下篇 / Part 3** | [多级 KV Cache 实测、PD 分离配比分析与系统协同](articles/03_h20_kv_cache_pd_disagg_and_vlm.md) | [Multi-Tier KV Cache, PD Sizing & System Co-Design](articles/en/03_h20_kv_cache_pd_disagg_and_vlm.md) | **单卡 H20 多级 KV Cache 实测**（TTFT p50 `−68.0% / −78.8%`、TPOT p95 `−82.7% / −83.8%`）、并发波次准入分析、`page_size=16/64` 对齐、Host RSS、P:D 配比推导与 `veRL #8954`（图 8–9） |
+| **下篇 / Part 3** | [多级 KV Cache、跨机 24 卡 PD 分离实测与系统协同](articles/03_h20_kv_cache_pd_disagg_and_vlm.md) | [Multi-Tier KV Cache, 24-GPU PD Disaggregation & Co-Design](articles/en/03_h20_kv_cache_pd_disagg_and_vlm.md) | **单卡多级 KV Cache 实测**（TTFT p50 `−68.0% / −78.8%`、TPOT p95 `−82.7% / −83.8%`）、**跨三节点 `24×H20`（RoCE）与单机 `3×H20` PD 分离压测（31,200 请求）**、`page_size=16/64` 对齐、Host RSS 与 `veRL #8954`（图 8–10） |
 
 ---
 
@@ -69,7 +69,7 @@ python3 scripts/generate_figures.py
 python3 scripts/generate_figures_en.py
 ```
 
-每个语言版本有 9 张编号图和 3 张补充示意图。正文直接引用独立 SVG，图中文字已转为路径。脚本从 `assets/figure-art/*.svg` 和 `assets/figures/**/concept_*.svg` 读取矢量原稿，PNG 仅供预览。重新生成中文图表时可使用冬青黑体简体中文或思源黑体（Noto Sans CJK SC）。
+每个语言版本有 10 张编号图和 3 张补充示意图。正文直接引用独立 SVG，图中文字已转为路径。脚本从 `assets/figure-art/*.svg` 和 `assets/figures/**/concept_*.svg` 读取矢量原稿，PNG 仅供预览。重新生成中文图表时可使用冬青黑体简体中文或思源黑体（Noto Sans CJK SC）。
 
 ```text
 sm90-h20-llm-perf-cookbook/
@@ -83,11 +83,11 @@ sm90-h20-llm-perf-cookbook/
 │       ├── 01_h20_roofline_and_sm90_pitfalls.md
 │       ├── 02_h20_decode_zero_copy_and_fusion.md
 │       └── 03_h20_kv_cache_pd_disagg_and_vlm.md
-├── assets/figure-art/                     # 七张数据图的矢量插图
-├── assets/figures/                        # 中文图表 fig1–fig9 (PNG + SVG)
-│   └── en/                                # English figures fig1–fig9 (PNG + SVG)
+├── assets/figure-art/                     # 九张数据图的矢量插图
+├── assets/figures/                        # 中文图表 fig1–fig10 (PNG + SVG)
+│   └── en/                                # English figures fig1–fig10 (PNG + SVG)
 ├── benchmarks/
-│   ├── data/h20_part3_results.json        # 脱敏真机原始记录（实验 B & C 完整样本 + 实验 A 阻塞记录）
+│   ├── data/h20_part3_results.json        # 脱敏真机实测记录（实验 A 3卡/24卡 PD + 实验 B 多级缓存 + 实验 C Roofline）
 │   ├── roofline_h20.py
 │   ├── abbaab_harness.py
 │   └── test_benchmarks.py
