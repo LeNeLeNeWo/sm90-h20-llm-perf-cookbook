@@ -2,7 +2,7 @@
 
 > Language: **简体中文** | [English](en/03_h20_kv_cache_pd_disagg_and_vlm.md)
 
-本文是《NVIDIA H20（SM90）大模型推理性能分析》系列的下篇。前两篇分别讨论了 [H20 Roofline 实测与 SM90 MXFP4 路由](01_h20_roofline_and_sm90_pitfalls.md) 以及 [Decode 热路径的四类算子优化](02_h20_decode_zero_copy_and_fusion.md)。本篇所有实验的脱敏原始记录（包含单卡多级 KV Cache 逐请求 TTFT/TPOT 样本、12 组分页边界对齐、5 组 Host RSS 水位，以及单机 3 卡与跨三机 24 卡 RoCE PD 分离压测共 20 个档位、31,200 条采样汇总）均归档在 [`benchmarks/data/h20_part3_results.json`](../benchmarks/data/h20_part3_results.json)。
+本文是《NVIDIA H20（SM90）大模型推理性能分析》系列的下篇。前两篇分别讨论了 [H20 Roofline 实测与 SM90 MXFP4 路由](01_h20_roofline_and_sm90_pitfalls.md) 以及 [Decode 热路径的四类算子优化](02_h20_decode_zero_copy_and_fusion.md)。本篇所有实验的脱敏原始记录（包含单卡多级 KV Cache 逐请求 TTFT/TPOT 样本、12 组分页边界对齐、5 组 Host RSS 水位，以及单机 3 卡与跨三机 24 卡 RoCE PD 分离压测共 20 个档位、31,200 条采样汇总）均归档在 [`data/h20_part3_results.json`](../data/h20_part3_results.json)。
 
 ---
 
@@ -66,7 +66,7 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 
 ### 2.3 拆解原始逐请求样本：为什么 `TPOT p50` 在 4K 是 `19.77 ms`、在 8K 是 `5.91 ms`，而 `p95` 全是 `34–37 ms`
 
-只看聚合表很容易错过这组数据里最有意思的调度细节。把 `benchmarks/data/h20_part3_results.json` 的 `raw` 逐请求记录按 3 路波次排开，就能把每一毫秒都对上号：
+只看聚合表很容易错过这组数据里最有意思的调度细节。把 `data/h20_part3_results.json` 的 `raw` 逐请求记录按 3 路波次排开，就能把每一毫秒都对上号：
 
 | 工况 | 波次内第 1 个请求（TTFT / TPOT） | 波次内第 2 个请求（TTFT / TPOT） | 波次内第 3 个请求（TTFT / TPOT） | 调度行为解释 |
 | :--- | :---: | :---: | :---: | :--- |

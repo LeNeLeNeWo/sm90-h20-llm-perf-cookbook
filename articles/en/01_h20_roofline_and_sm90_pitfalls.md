@@ -2,7 +2,7 @@
 
 > Language: [简体中文](../01_h20_roofline_and_sm90_pitfalls.md) | **English**
 
-Part 1 of the *NVIDIA H20 (SM90) LLM Inference Performance Analysis* series. Companion Roofline calculators, paired benchmarking harnesses, and raw sanitized hardware measurements live in [sm90-h20-llm-perf-cookbook](../../README_en.md).
+Part 1 of the *NVIDIA H20 (SM90) LLM Inference Performance Analysis* series. All three technical articles and sanitized raw hardware measurements live in [sm90-h20-llm-perf-cookbook](../../README_en.md).
 
 ---
 
@@ -29,7 +29,7 @@ In the Roofline model, the crossover from memory-bound to compute-bound executio
 
 $$I_{\text{ridge}} = \frac{P_{\text{peak}}}{B_{\text{HBM}}} \quad (\text{FLOP/Byte})$$
 
-Table 1 summarizes representative Hopper and Blackwell SXM specifications (reproducible via [`benchmarks/roofline_h20.py`](../../benchmarks/roofline_h20.py)):
+Table 1 summarizes representative Hopper and Blackwell SXM specifications:
 
 | GPU Model | Architecture | Native FP4 TC | HBM Capacity | HBM Bandwidth | Dense BF16 | Dense FP8 | BF16 Ridge Point |
 | :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: |
@@ -52,7 +52,7 @@ For a BF16 $(M, K) \times (K, N)$ GEMM, total floating-point operations are $2MN
 
 $$I_{\text{GEMM}}(M, N, K) = \frac{MNK}{MK + KN + MN}$$
 
-CUDA Events bracket exactly one captured CUDA Graph replay of `torch.matmul` (96 samples per point). On L2-flushed rows, each replay is preceded by sweeping a `256 MiB` eviction buffer excluded from kernel timing. Raw samples are archived under `experiments.C` in [`benchmarks/data/h20_part3_results.json`](../../benchmarks/data/h20_part3_results.json):
+CUDA Events bracket exactly one captured CUDA Graph replay of `torch.matmul` (96 samples per point). On L2-flushed rows, each replay is preceded by sweeping a `256 MiB` eviction buffer excluded from kernel timing. Raw samples are archived under `experiments.C` in [`data/h20_part3_results.json`](../../data/h20_part3_results.json):
 
 | Batch `M` | Arithmetic Intensity (FLOP/B) | L2 Flush | H20 p50 / p95 (μs) | Effective TFLOPS | Effective I/O (GB/s) | H20 Regime | H100 Theoretical |
 | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
@@ -86,7 +86,7 @@ Four concrete engineering boundaries fall straight out of Figure 1 and this tabl
 
 ## 3. Microsecond Benchmarking & Numerical Verification Protocol
 
-At microsecond scale, sloppy timing produces larger artifacts than real optimizations. After chasing thermal drift and warm-L2 mirages on H20, we locked every microbenchmark in [`benchmarks/abbaab_harness.py`](../../benchmarks/abbaab_harness.py) to four rules—pre-timing validation, 256 MiB L2 eviction, symmetric interleaved `ABBAAB` runs, and dual Eager / CUDA Graph reporting (Figure 2).
+At microsecond scale, sloppy timing produces larger artifacts than real optimizations. After chasing thermal drift and warm-L2 mirages on H20, we locked every microbenchmark in this series to four rules—pre-timing validation, 256 MiB L2 eviction, symmetric interleaved `ABBAAB` runs, and dual Eager / CUDA Graph reporting (Figure 2).
 
 ![Timing short GPU kernels: output validation, 256 MiB L2 cache control, interleaved ABBAAB runs, and Eager / CUDA Graph reporting](../../assets/figures/en/fig2_abbaab_methodology.svg)
 
@@ -107,30 +107,6 @@ Three non-negotiable rules apply across all benchmarks:
 1. **Numerical gate before timing**: Compare against FP32/FP64 references or exact baselines (`torch.equal` for bitwise-preserving changes; `cosine_sim ≥ 0.9999` and `rel_l2_err` for reordered/dequantized ops) across unaligned tail shapes (`M=17, 33, 129`), strided views, and empty batches.
 2. **Report both Eager and CUDA Graph Replay**: Eager timing includes `20–35 μs` of Python/host dispatch overhead that masks tiny GPU kernel wins, while CUDA Graph alone hides C++ host dispatch overhead (such as `DeepGEMM #560` in Part 2).
 3. **Include non-fast-path negative controls**: Always measure shapes that bypass the fast path (large batch, contiguous inputs, `k > 1`) to verify strict `1.00×` non-regression.
-
-Minimal usage:
-
-```python
-from benchmarks.abbaab_harness import (
-    check_numerical_accuracy,
-    format_result_markdown,
-    run_paired_abbaab,
-)
-
-acc = check_numerical_accuracy(cand_out, ref_out, min_cosine=0.9999, max_rel_l2=1e-2)
-assert acc.passed, f"Accuracy gate failed: {acc}"
-
-res = run_paired_abbaab(
-    name="sm90_decode_kernel",
-    baseline_fn=run_baseline,
-    candidate_fn=run_candidate,
-    warmup=10,
-    repeats_per_block=15,
-    l2_flush_mb=256,
-    mode="cudagraph",
-)
-print(format_result_markdown(res))
-```
 
 ---
 

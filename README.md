@@ -2,7 +2,7 @@
 
 > Language: **简体中文** | [English](README_en.md)
 
-面向 **NVIDIA H20 SXM（SM90, 96 GB HBM3, 4.0 TB/s, 148 TFLOPS BF16）** 的大模型推理性能分析报告（上、中、下全三篇）、真机基准数据、Roofline 与配对 ABBAAB 复现脚本，以及提交至主流推理引擎与算子库的上游优化实践汇总。
+面向 **NVIDIA H20 SXM（SM90, 96 GB HBM3, 4.0 TB/s, 148 TFLOPS BF16）** 的大模型推理性能分析报告（上、中、下全三篇）、真机实测数据，以及提交至主流推理引擎与算子库的上游优化实践汇总。
 
 ![NVIDIA H20 实测汇总：9 项推理引擎与算子库 PR 加速比一览](assets/figures/fig7_h20_cookbook_overview_summary.svg)
 
@@ -12,7 +12,7 @@
 
 主流开源推理引擎（`vLLM`、`SGLang`、`Triton`、`FlashInfer`、`DeepGEMM`）的默认分块、后端路由与调度阈值，大多围绕 **H100 SXM** 或 **Blackwell B200（SM100）** 的硬件配比设定。H20 与 H100 同属 Hopper（SM90），但关键硬件参数剪刀差显著：
 
-| 硬件维度 | NVIDIA H100 SXM | NVIDIA H20 SXM | 比值（H20 / H100） | H20 真机实测验证（[原始 JSON](benchmarks/data/h20_part3_results.json)） |
+| 硬件维度 | NVIDIA H100 SXM | NVIDIA H20 SXM | 比值（H20 / H100） | H20 真机实测验证（[原始 JSON](data/h20_part3_results.json)） |
 | :--- | ---: | ---: | ---: | :--- |
 | 架构与原生 FP4 TC | SM90 · 否 | SM90 · 否 | 一致 | MXFP4 需反量化走 W4A16；SM90 `marlin` 较 CUTLASS 小批解码提速 `1.24×–1.28×` |
 | HBM3 容量 | 80 GB | **96 GB** | 1.20× (+20%) | 超出单卡 KV 容量后易发 LRU 抖动，加入 8 GiB Host DRAM 使 4K/8K TTFT p50 降 **68.0% / 78.8%** |
@@ -51,25 +51,7 @@
 
 ---
 
-## 4. 复现工具与目录结构
-
-```bash
-# 1. 计算 H20 vs H100 Roofline 拐点与 GEMM 批量扫描
-python3 benchmarks/roofline_h20.py --batch-sizes 1,4,16,32,64,128,256,512,1024
-
-# 2. 运行 ABBAAB 配对基准与精度门禁演示（无 GPU 自动回退 CPU 演示）
-python3 benchmarks/abbaab_harness.py
-
-# 3. 运行单元测试
-python3 -m unittest discover -s benchmarks -p "test_*.py" -v
-
-# 4. 导出两个语言版本的原生 SVG 和 PNG 预览图。
-python3 -m pip install numpy matplotlib resvg-py
-python3 scripts/generate_figures.py
-python3 scripts/generate_figures_en.py
-```
-
-每个语言版本有 10 张编号图和 3 张补充示意图。正文直接引用独立 SVG，图中文字已转为路径。脚本从 `assets/figure-art/*.svg` 和 `assets/figures/**/concept_*.svg` 读取矢量原稿，PNG 仅供预览。重新生成中文图表时可使用冬青黑体简体中文或思源黑体（Noto Sans CJK SC）。
+## 4. 仓库目录
 
 ```text
 sm90-h20-llm-perf-cookbook/
@@ -83,17 +65,10 @@ sm90-h20-llm-perf-cookbook/
 │       ├── 01_h20_roofline_and_sm90_pitfalls.md
 │       ├── 02_h20_decode_zero_copy_and_fusion.md
 │       └── 03_h20_kv_cache_pd_disagg_and_vlm.md
-├── assets/figure-art/                     # 九张数据图的矢量插图
-├── assets/figures/                        # 中文图表 fig1–fig10 (PNG + SVG)
-│   └── en/                                # English figures fig1–fig10 (PNG + SVG)
-├── benchmarks/
-│   ├── data/h20_part3_results.json        # 脱敏真机实测记录（实验 A 3卡/24卡 PD + 实验 B 多级缓存 + 实验 C Roofline）
-│   ├── roofline_h20.py
-│   ├── abbaab_harness.py
-│   └── test_benchmarks.py
-├── scripts/
-│   ├── generate_figures.py
-│   └── generate_figures_en.py
+├── assets/figures/                        # 中文图表（SVG）
+│   └── en/                                # English figures (SVG)
+├── data/
+│   └── h20_part3_results.json             # 脱敏真机实测记录（实验 A 3卡/24卡 PD + 实验 B 多级缓存 + 实验 C Roofline）
 └── LICENSE
 ```
 

@@ -2,7 +2,7 @@
 
 > Language: [简体中文](../03_h20_kv_cache_pd_disagg_and_vlm.md) | **English**
 
-Part 3 of the *NVIDIA H20 (SM90) LLM Inference Performance Analysis* series. See [Part 1](01_h20_roofline_and_sm90_pitfalls.md) for the 14-point H20 Roofline sweep and `SGLang #54712`, and [Part 2](02_h20_decode_zero_copy_and_fusion.md) for decode hot-path kernel optimizations. All sanitized measurements—single-H20 multi-tier KV Cache request traces, 12 page-alignment runs, 5 host-RSS watermarks, plus single-node 3-GPU (8 tiers) and 3-node 24-GPU RoCE (12 tiers, 31,200 sampled requests) `SGLang + Mooncake` PD disaggregation sweeps—live in [`benchmarks/data/h20_part3_results.json`](../../benchmarks/data/h20_part3_results.json).
+Part 3 of the *NVIDIA H20 (SM90) LLM Inference Performance Analysis* series. See [Part 1](01_h20_roofline_and_sm90_pitfalls.md) for the 14-point H20 Roofline sweep and `SGLang #54712`, and [Part 2](02_h20_decode_zero_copy_and_fusion.md) for decode hot-path kernel optimizations. All sanitized measurements—single-H20 multi-tier KV Cache request traces, 12 page-alignment runs, 5 host-RSS watermarks, plus single-node 3-GPU (8 tiers) and 3-node 24-GPU RoCE (12 tiers, 31,200 sampled requests) `SGLang + Mooncake` PD disaggregation sweeps—live in [`data/h20_part3_results.json`](../../data/h20_part3_results.json).
 
 ---
 
@@ -66,7 +66,7 @@ Second, adding 8 GiB of Host DRAM transforms both prefill and decode latency. Mo
 
 ### 2.3 Per-Wave Forensics: Why `TPOT p50` Is `19.77 ms` on 4K, `5.91 ms` on 8K, Yet `p95` Is `34–37 ms` on Both
 
-Looking closely at the raw per-request arrays in `benchmarks/data/h20_part3_results.json` resolves an otherwise puzzling discrepancy—why `baseline_8192` shows a calm `5.91 ms` TPOT median despite a `36.80 ms` TPOT p95, and why `gpu_host_8192` jumps from `413.7 ms` TTFT p50 to `804.7 ms` p95:
+Looking closely at the raw per-request arrays in `data/h20_part3_results.json` resolves an otherwise puzzling discrepancy—why `baseline_8192` shows a calm `5.91 ms` TPOT median despite a `36.80 ms` TPOT p95, and why `gpu_host_8192` jumps from `413.7 ms` TTFT p50 to `804.7 ms` p95:
 
 | Suite | Wave Req 1 (TTFT / TPOT) | Wave Req 2 (TTFT / TPOT) | Wave Req 3 (TTFT / TPOT) | Admission & Contention Mechanics |
 | :--- | :---: | :---: | :---: | :--- |

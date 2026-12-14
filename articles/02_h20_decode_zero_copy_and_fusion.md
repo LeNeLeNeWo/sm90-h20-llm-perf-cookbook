@@ -2,7 +2,7 @@
 
 > Language: **简体中文** | [English](en/02_h20_decode_zero_copy_and_fusion.md)
 
-本文是《NVIDIA H20（SM90）大模型推理性能分析》系列的中篇。上篇参见 [Roofline 特征、基准测试方法与 MXFP4 MoE 路由修复](01_h20_roofline_and_sm90_pitfalls.md)，下篇参见 [多级 KV Cache 实测、PD 分离配比分析与系统协同](03_h20_kv_cache_pd_disagg_and_vlm.md)。
+本文是《NVIDIA H20（SM90）大模型推理性能分析》系列的中篇。上篇参见 [Roofline 特征、基准测试方法与 MXFP4 MoE 路由修复](01_h20_roofline_and_sm90_pitfalls.md)，下篇参见 [多级 KV Cache、跨机 24 卡 PD 分离实测与系统协同](03_h20_kv_cache_pd_disagg_and_vlm.md)。
 
 ---
 

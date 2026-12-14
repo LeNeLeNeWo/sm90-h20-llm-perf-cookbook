@@ -2,7 +2,7 @@
 
 > Language: [简体中文](README.md) | **English**
 
-Practical performance analysis notes, hardware-verified benchmarks, Roofline & paired `ABBAAB` scripts, and upstream PR case studies for serving large language models on **NVIDIA H20 SXM (SM90, 96 GB HBM3, 4.0 TB/s, 148 TFLOPS BF16)**.
+Practical performance analysis notes, hardware-verified benchmarks, and upstream PR case studies for serving large language models on **NVIDIA H20 SXM (SM90, 96 GB HBM3, 4.0 TB/s, 148 TFLOPS BF16)**.
 
 ![NVIDIA H20 Measured Summary: 9 Upstream PR Speedups](assets/figures/en/fig7_h20_cookbook_overview_summary.svg)
 
@@ -12,7 +12,7 @@ Practical performance analysis notes, hardware-verified benchmarks, Roofline & p
 
 Default tiling parameters, kernel dispatch thresholds, and quantization backend heuristics in mainstream inference stacks (`vLLM`, `SGLang`, `Triton`, `FlashInfer`, `DeepGEMM`) are tuned around **NVIDIA H100 SXM** or **Blackwell B200 (SM100)**. H20 shares Hopper's SM90 ISA with H100, yet its compute-to-bandwidth ratio sits in a completely different regime:
 
-| Specification | NVIDIA H100 SXM | NVIDIA H20 SXM | Ratio (H20 / H100) | Single-H20 Empirical Verification ([raw JSON](benchmarks/data/h20_part3_results.json)) |
+| Specification | NVIDIA H100 SXM | NVIDIA H20 SXM | Ratio (H20 / H100) | Single-H20 Empirical Verification ([raw JSON](data/h20_part3_results.json)) |
 | :--- | ---: | ---: | ---: | :--- |
 | ISA & Native FP4 TC | SM90 · No | SM90 · No | Same | MXFP4 dequantizes to W4A16; SM90 `marlin` beats CUTLASS by `1.24×–1.28×` on decode |
 | HBM3 Capacity | 80 GB | **96 GB** | 1.20× (+20%) | Working sets exceeding GPU KV capacity trigger LRU thrashing; 8 GiB Host DRAM cuts 4K/8K TTFT p50 by **68.0% / 78.8%** |
@@ -51,25 +51,7 @@ All 10 public PRs referenced across the series (status tracked against upstream 
 
 ---
 
-## 4. Reproduction Tools & Layout
-
-```bash
-# 1. Compute H20 vs H100 Roofline ridge points and BF16 GEMM sweep
-python3 benchmarks/roofline_h20.py --batch-sizes 1,4,16,32,64,128,256,512,1024
-
-# 2. Run the paired ABBAAB & accuracy gate demo (auto-falls back to CPU if no GPU)
-python3 benchmarks/abbaab_harness.py
-
-# 3. Run unit tests
-python3 -m unittest discover -s benchmarks -p "test_*.py" -v
-
-# 4. Export both language editions as native SVGs and PNG previews.
-python3 -m pip install numpy matplotlib resvg-py
-python3 scripts/generate_figures.py
-python3 scripts/generate_figures_en.py
-```
-
-Each edition uses ten numbered figures and three supplementary diagrams. The articles link to self-contained SVGs with outlined lettering. The script reads the original vector artwork from `assets/figure-art/*.svg` and `assets/figures/**/concept_*.svg`. The PNGs are previews. To regenerate the Chinese plots, use a CJK font such as Hiragino Sans GB or Noto Sans CJK SC.
+## 4. Repository Layout
 
 ```text
 sm90-h20-llm-perf-cookbook/
@@ -83,17 +65,10 @@ sm90-h20-llm-perf-cookbook/
 │       ├── 01_h20_roofline_and_sm90_pitfalls.md
 │       ├── 02_h20_decode_zero_copy_and_fusion.md
 │       └── 03_h20_kv_cache_pd_disagg_and_vlm.md
-├── assets/figure-art/                     # Vector artwork for the nine data figures
-├── assets/figures/                        # Chinese figures fig1–fig10 (PNG + SVG)
-│   └── en/                                # English figures fig1–fig10 (PNG + SVG)
-├── benchmarks/
-│   ├── data/h20_part3_results.json        # Sanitized raw H20 runs (Exp A 3/24-GPU PD + Exp B KV + Exp C Roofline)
-│   ├── roofline_h20.py
-│   ├── abbaab_harness.py
-│   └── test_benchmarks.py
-├── scripts/
-│   ├── generate_figures.py
-│   └── generate_figures_en.py
+├── assets/figures/                        # Chinese figures (SVG)
+│   └── en/                                # English figures (SVG)
+├── data/
+│   └── h20_part3_results.json             # Sanitized raw H20 runs (Exp A 3/24-GPU PD + Exp B KV + Exp C Roofline)
 └── LICENSE
 ```
 

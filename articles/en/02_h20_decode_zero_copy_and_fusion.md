@@ -2,7 +2,7 @@
 
 > Language: [简体中文](../02_h20_decode_zero_copy_and_fusion.md) | **English**
 
-Part 2 of the *NVIDIA H20 (SM90) LLM Inference Performance Analysis* series. See [Part 1: Roofline Bounds, Benchmarking & MXFP4 MoE Routing](01_h20_roofline_and_sm90_pitfalls.md) and [Part 3: Multi-Tier KV Cache, PD Sizing & System Co-Design](03_h20_kv_cache_pd_disagg_and_vlm.md).
+Part 2 of the *NVIDIA H20 (SM90) LLM Inference Performance Analysis* series. See [Part 1: Roofline Bounds, Benchmarking & MXFP4 MoE Routing](01_h20_roofline_and_sm90_pitfalls.md) and [Part 3: Multi-Tier KV Cache, 24-GPU PD Disaggregation & Co-Design](03_h20_kv_cache_pd_disagg_and_vlm.md).
 
 ---
 

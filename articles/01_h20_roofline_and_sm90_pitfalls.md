@@ -2,7 +2,7 @@
 
 > Language: **简体中文** | [English](en/01_h20_roofline_and_sm90_pitfalls.md)
 
-本文是《NVIDIA H20（SM90）大模型推理性能分析》系列的上篇。配套 Roofline 计算脚本、配对测速工具与脱敏真机数据位于 [sm90-h20-llm-perf-cookbook](../README.md)。
+本文是《NVIDIA H20（SM90）大模型推理性能分析》系列的上篇。全系列三篇技术报告与脱敏真机实测数据归档在 [sm90-h20-llm-perf-cookbook](../README.md)。
 
 ---
 
@@ -29,7 +29,7 @@
 
 $$I_{\text{ridge}} = \frac{P_{\text{peak}}}{B_{\text{HBM}}} \quad (\text{FLOP/Byte})$$
 
-下表整理了 Hopper 和 Blackwell 常见 SXM 规格的参数对比（可用 [`benchmarks/roofline_h20.py`](../benchmarks/roofline_h20.py) 直接计算）：
+下表整理了 Hopper 和 Blackwell 常见 SXM 规格的参数对比：
 
 | 硬件型号 | 架构代际 | 原生 FP4 TC | HBM 容量 | HBM 带宽 | BF16 稠密算力 | FP8 稠密算力 | BF16 理论拐点 |
 | :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: |
@@ -52,7 +52,7 @@ $$I_{\text{ridge}} = \frac{P_{\text{peak}}}{B_{\text{HBM}}} \quad (\text{FLOP/By
 
 $$I_{\text{GEMM}}(M, N, K) = \frac{MNK}{MK + KN + MN}$$
 
-测试时用 CUDA Event 只包住一次已捕获的 CUDA Graph Replay；清 L2 档每次采样前先遍历一块 `256 MiB` 的驱逐缓冲区（驱逐耗时不计入 GEMM），每个点采集 96 次样本。原始样本存在 [`benchmarks/data/h20_part3_results.json`](../benchmarks/data/h20_part3_results.json) 的 `experiments.C` 字段，14 组汇总如下：
+测试时用 CUDA Event 只包住一次已捕获的 CUDA Graph Replay；清 L2 档每次采样前先遍历一块 `256 MiB` 的驱逐缓冲区（驱逐耗时不计入 GEMM），每个点采集 96 次样本。原始样本存在 [`data/h20_part3_results.json`](../data/h20_part3_results.json) 的 `experiments.C` 字段，14 组汇总如下：
 
 | Token 数 `M` | 算术强度（FLOP/B） | L2 驱逐 | H20 实测 p50 / p95（μs） | 有效算力（TFLOPS） | 有效 I/O（GB/s） | H20 实测状态 | H100 理论状态 |
 | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
@@ -86,7 +86,7 @@ $$I_{\text{GEMM}}(M, N, K) = \frac{MNK}{MK + KN + MN}$$
 
 ## 3. 微秒级算子测速与数值验收规范
 
-做算子优化时，如果计时方式不干净，测出来的“提速 10%”很可能只是 GPU 频率波动或者 L2 缓存残留。我们在 H20 上反反复复踩过三类坑，最后把微基准评测固定成四条硬原则，并在 [`benchmarks/abbaab_harness.py`](../benchmarks/abbaab_harness.py) 中实现了对称配对 `ABBAAB` 与 `256 MiB` L2 驱逐框架（图 2）。
+做算子优化时，如果计时方式不干净，测出来的“提速 10%”很可能只是 GPU 频率波动或者 L2 缓存残留。我们在 H20 上反反复复踩过三类坑，最后把微基准评测固定成四条硬原则：前置数值校验、256 MiB L2 驱逐、对称配对 `ABBAAB` 以及 Eager / CUDA Graph 双模式汇报（图 2）。
 
 ![短内核如何计时：前置输出校验、256 MiB L2 缓存控制、对称交错 ABBAAB 与 Eager / CUDA Graph 双模式汇报](../assets/figures/fig2_abbaab_methodology.svg)
 
@@ -107,30 +107,6 @@ Hopper 架构带有 `50 MiB` 的 L2 Cache。上面实验 C 里的两组热缓存
 1. **精度门禁永远跑在计时前面**：所有改动必须先跟 FP32/FP64 参考或基线逐项比对（零 `NaN`/`Inf`，要求逐位一致的算子直接用 `torch.equal`，涉及浮点重排或反量化的检查 `cosine_sim ≥ 0.9999` 与 `rel_l2_err`），专门构造非对齐尾块（如 `M=17, 33, 129`）、跨步视图和空输入。
 2. **Eager 与 CUDA Graph 同时报数**：只报 Eager 会掺进 `20–35 μs` 的 Python / Host Launch 开销，看不清核内改动；只报 CUDA Graph 又会漏掉 Host 侧 Dispatch 逻辑的耗时（例如中篇的 `DeepGEMM #560`）。
 3. **强制带大批量/非快速路径负对照**：每个优化都同时测未命中的分支（大 Batch、稠密张量、`k > 1` 等），确保加速比严格保持 `1.00×`、不把其他路径拖慢。
-
-最小调用示例：
-
-```python
-from benchmarks.abbaab_harness import (
-    check_numerical_accuracy,
-    format_result_markdown,
-    run_paired_abbaab,
-)
-
-acc = check_numerical_accuracy(cand_out, ref_out, min_cosine=0.9999, max_rel_l2=1e-2)
-assert acc.passed, f"Accuracy gate failed: {acc}"
-
-res = run_paired_abbaab(
-    name="sm90_decode_kernel",
-    baseline_fn=run_baseline,
-    candidate_fn=run_candidate,
-    warmup=10,
-    repeats_per_block=15,
-    l2_flush_mb=256,
-    mode="cudagraph",
-)
-print(format_result_markdown(res))
-```
 
 ---
 
