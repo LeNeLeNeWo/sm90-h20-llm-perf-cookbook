@@ -1,14 +1,14 @@
 # NVIDIA H20（SM90）大模型推理性能分析（下）：多级 KV Cache、跨机 24 卡 PD 分离实测与系统协同
 
-> Language: **简体中文** | [English](en/03_h20_kv_cache_pd_disagg_and_vlm.md)
+> Language: **简体中文** | [English](en/02_h20_kv_cache_pd_disagg_and_vlm.md)
 
-本文是《NVIDIA H20（SM90）大模型推理性能分析》系列的下篇。前两篇分别讨论了 [H20 Roofline 实测与 SM90 MXFP4 路由](01_h20_roofline_and_sm90_pitfalls.md) 以及 [Decode 热路径的四类算子优化](02_h20_decode_zero_copy_and_fusion.md)。本篇所有实验的脱敏原始记录（包含单卡多级 KV Cache 逐请求 TTFT/TPOT 样本、12 组分页边界对齐、5 组 Host RSS 水位，以及单机 3 卡与跨三机 24 卡 RoCE PD 分离压测共 20 个档位、31,200 条采样汇总）均归档在 [`data/h20_part3_results.json`](../data/h20_part3_results.json)。
+本文是《NVIDIA H20（SM90）大模型推理性能分析》系列的下篇。上篇讨论了 [H20 Roofline 实测、测速规范与已合入的 SGLang #54712](01_h20_roofline_and_sm90_pitfalls.md)。本篇所有实验的脱敏原始记录（包含单卡多级 KV Cache 逐请求 TTFT/TPOT 样本、12 组分页边界对齐、5 组 Host RSS 水位，以及单机 3 卡与跨三机 24 卡 RoCE PD 分离压测共 20 个档位、31,200 条采样汇总）均归档在 [`data/h20_benchmark_results.json`](../data/h20_benchmark_results.json)。
 
 ---
 
 ## 1. 从单卡算子走到服务系统：H20 的瓶颈怎么向上传导
 
-前两篇把单卡 H20 的两张底牌摊得很清楚：在 `M ≤ 32` 的低算术强度解码区，H20 有效带宽有 `2.87 TB/s`，只要别在核外浪费拷贝和 Launch，单请求 Decode 跑得很快；可一旦进入 `M ≥ 64` 的算力受限区，实测算力在 `~135 TFLOPS` 就封顶了。
+上篇把单卡 H20 的两张底牌摊得很清楚：在 `M ≤ 32` 的低算术强度解码区，H20 有效带宽有 `2.87 TB/s`，只要别在核外浪费拷贝和 Launch，单请求 Decode 跑得很快；可一旦进入 `M ≥ 64` 的算力受限区，实测算力在 `~135 TFLOPS` 就封顶了。
 
 到了真实在线服务里，这个硬件配比会直接放大三个系统层问题：
 
@@ -43,7 +43,7 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 
 ### 2.2 核心对照数据：TTFT 与 TPOT 双双大幅下降
 
-6 组实测汇总见表 1 与图 8（延迟为包含排队等待的端到端测量）：
+6 组实测汇总见表 1 与图 4（延迟为包含排队等待的端到端测量）：
 
 | 缓存配置 | ISL | 工作集（tokens） | Token 命中率 | TTFT p50（ms） | TTFT p95（ms） | TPOT p50（ms） | TPOT p95（ms） | Host RSS 峰值（GiB） |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -54,9 +54,9 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 | `gpu_only`（仅 GPU） | 8,192 | 65,280 | 0.00% | 1,951.76 | 3,111.68 | 5.92 | 36.82 | 16.20 |
 | **`gpu_host`（GPU + 8 GiB Host）** | **8,192** | **65,280** | **99.61%** | **413.74** | **804.72** | **5.86** | **5.94** | **23.64** |
 
-![单卡 NVIDIA H20 多级 KV Cache 实测：TTFT 降幅与 TPOT 干扰消除](../assets/figures/fig8_h20_kv_cache_multitier.svg)
+![单卡 NVIDIA H20 多级 KV Cache 实测：TTFT 降幅与 TPOT 干扰消除](../assets/figures/fig4_h20_kv_cache_multitier.svg)
 
-*图 8　单卡 H20 上的 Qwen2.5-7B-Instruct（BF16）测试。4K 和 8K 表示输入长度，降幅以无前缀缓存为基线。*
+*图 4　单卡 H20 上的 Qwen2.5-7B-Instruct（BF16）测试。4K 和 8K 表示输入长度，降幅以无前缀缓存为基线。*
 
 表 1 里最直观的结果是：**当工作集大于 GPU KV 上限时，`gpu_only` 几乎完全失效**。因为顺序回放每一轮都会在旧前缀再次被访问之前把它从 `24,576`-token 的 LRU 槽位里挤出去，命中率归零，TTFT 和无缓存基线几乎一模一样（`904.65 vs 899.72 ms`、`1,951.76 vs 1,950.89 ms`）。
 
@@ -66,7 +66,7 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 
 ### 2.3 拆解原始逐请求样本：为什么 `TPOT p50` 在 4K 是 `19.77 ms`、在 8K 是 `5.91 ms`，而 `p95` 全是 `34–37 ms`
 
-只看聚合表很容易错过这组数据里最有意思的调度细节。把 `data/h20_part3_results.json` 的 `raw` 逐请求记录按 3 路波次排开，就能把每一毫秒都对上号：
+只看聚合表很容易错过这组数据里最有意思的调度细节。把 `data/h20_benchmark_results.json` 的 `raw` 逐请求记录按 3 路波次排开，就能把每一毫秒都对上号：
 
 | 工况 | 波次内第 1 个请求（TTFT / TPOT） | 波次内第 2 个请求（TTFT / TPOT） | 波次内第 3 个请求（TTFT / TPOT） | 调度行为解释 |
 | :--- | :---: | :---: | :---: | :--- |
@@ -87,7 +87,7 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 
 ### 3.1 分页边界失配：`page_size = 16` vs `64` 实测
 
-我们对 `page_size = 16` 和 `64` 在 `512`、`2,048`、`4,096` 三个名义长度上，分别测了严格对齐（`L`）和少 1 个 Token（`L - 1`，每条都带 32 个未共享后缀 Token），12 组结果汇总于表 3 与图 9(a)：
+我们对 `page_size = 16` 和 `64` 在 `512`、`2,048`、`4,096` 三个名义长度上，分别测了严格对齐（`L`）和少 1 个 Token（`L - 1`，每条都带 32 个未共享后缀 Token），12 组结果汇总于表 3 与图 5(a)：
 
 | `page_size` | 对齐长度 `L` | 实际前缀（对齐 / 少 1） | 实际命中 Tokens | Token 命中率变化 | 少 1 Token 命中折损 | TTFT p50（ms） |
 | ---: | ---: | :---: | :---: | :---: | ---: | :---: |
@@ -98,7 +98,7 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 | 64 | 2,048 | `2,048 / 2,047` | `2,048 / 1,984` | `98.46% → 95.43%` | **−3.03 pp（失 63 tok）** | `121.46 / 119.73` |
 | 64 | 4,096 | `4,096 / 4,095` | `4,096 / 4,032` | `99.22% → 97.70%` | **−1.53 pp（失 63 tok）** | `34.87 / 47.98` |
 
-表 3 和图 9(a) 均用未舍入的命中率计算差值，再将结果保留到小数点后两位。
+表 3 和图 5(a) 均用未舍入的命中率计算差值，再将结果保留到小数点后两位。
 
 > 说明：这组对齐测试每格只有 4 条样本，个别组的 TTFT 受 Host 首次换入与热 GPU RadixTree 命中切换影响有起伏；真正确定性的规律是命中 Token 数严格满足 $\text{cached\_tokens} = \lfloor L / P \rfloor \cdot P$。
 
@@ -108,7 +108,7 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 
 ### 3.2 Host DRAM 配额与冷启动 RSS 水位
 
-表 4 与图 9(b) 记录了不同 Host 配额下服务进程树的冷启动 RSS 峰值和全程运行 RSS 峰值（进程树 RSS 直接求和，可能重复计入共享页）：
+表 4 与图 5(b) 记录了不同 Host 配额下服务进程树的冷启动 RSS 峰值和全程运行 RSS 峰值（进程树 RSS 直接求和，可能重复计入共享页）：
 
 | 配置标识 | Host 配额（GiB） | `page_size` | 冷启动 RSS 峰值（GiB） | 全程运行 RSS 峰值（GiB） |
 | :--- | ---: | ---: | ---: | ---: |
@@ -119,9 +119,9 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 
 两组数字很能说明问题：第一，`page_size = 16` 和 `64` 的主机内存水位几乎没差（`11.84 vs 11.89 GiB`，运行峰值 `23.64 vs 23.66 GiB`）；第二，Host 配额从 `8 GiB` 加到 `16 GiB` 时，冷启动 RSS 直接涨了 **`+7.50 GiB`**，基本按 1:1 预占物理内存。线上容器经常给 CPU 内存配额卡得比较紧，如果直接沿用外部 KV 缓存框架动辄数百 GiB 甚至 1 TiB 的默认预留，服务在冷启动加载模型权重叠加缓存池初始化时很容易直接被 OOM Killer 干掉，必须按「容器内存限额 − 模型加载峰值 RSS − 安全余量」倒推配额。
 
-![分页对齐损失、主机内存水位实测与 H20 集群 PD 分离配比推导](../assets/figures/fig9_h20_page_rss_and_pd_sizing.svg)
+![分页对齐损失、主机内存水位实测与 H20 集群 PD 分离配比推导](../assets/figures/fig5_h20_page_rss_and_pd_sizing.svg)
 
-*图 9　前两栏为单卡 H20 实测值，右栏为一阶模型估算的预填充与解码卡数比。*
+*图 5　前两栏为单卡 H20 实测值，右栏为一阶模型估算的预填充与解码卡数比。*
 
 ### 3.3 分布式外部 KV Cache 的租约静默过期与健康检查假阳性
 
@@ -153,9 +153,9 @@ $$\frac{N_P}{N_D} = \frac{(1 - h)\,L_{\text{in}}}{L_{\text{out}}} \cdot \frac{R_
 - 单个 4K Prefill 约 `445 ms` → $R_P^{\text{H20}} \approx 9.1\text{k tok/s}$（8K 约 `995 ms`，受 $O(N^2)$ 注意力拖累略降至 `~8.2k tok/s`）；
 - 单卡 Decode 在高并发（例如 `B=32`、目标 TPOT `~10 ms`）下的吞吐量级与 HBM3 带宽正相关，而 H20 的 HBM 带宽反超 H100 `19%`，BF16 算力却只有 H100 的 `15%`。
 
-两者一乘，同一负载在 H20 上所需的 $N_P / N_D$ 大约是 H100 的 **`6×–7×`**（图 9(c)）：
+两者一乘，同一负载在 H20 上所需的 $N_P / N_D$ 大约是 H100 的 **`6×–7×`**（图 5(c)）：
 - **冷前缀场景（$h = 0$，如 `4K / 256` 即 $L_{\text{in}}/L_{\text{out}} = 16$）**：在 H100 集群上常配 `1P2D` 或 `1P1D`，迁到 H20 上若沿用旧配比，Prefill 池会率先排队堵死，合理配比需拉到 **`2P1D` 甚至 `3P1D`**；
-- **前缀亲和路由高命中场景（如 $h \approx 0.75$，有效未命中长度降至 `~1,024` tokens，有效比值 $(1-h)L_{\text{in}}/L_{\text{out}} = 4$）**：按图 9(c) 折算，稳态吞吐平衡点正好回落到 **`~1:1`（如 24 卡 `12P12D`）** 附近，而适度偏重 Prefill 的 **`2:1`（如 `16P8D`）** 则能留出更宽的 Prefill 排队余量以压低突发流量下的 `TTFT P95/P99`。
+- **前缀亲和路由高命中场景（如 $h \approx 0.75$，有效未命中长度降至 `~1,024` tokens，有效比值 $(1-h)L_{\text{in}}/L_{\text{out}} = 4$）**：按图 5(c) 折算，稳态吞吐平衡点正好回落到 **`~1:1`（如 24 卡 `12P12D`）** 附近，而适度偏重 Prefill 的 **`2:1`（如 `16P8D`）** 则能留出更宽的 Prefill 排队余量以压低突发流量下的 `TTFT P95/P99`。
 
 顺带提一个和上篇呼应的实用细节：在 H20 上跑 MXFP4 MoE（如 `gpt-oss-120b`）的 PD 分离集群时，不需要两头用同一个 MoE 后端——**Decode 池直接用上篇 [`SGLang #54712`](https://github.com/sgl-project/sglang/pull/54712) 改好的默认 `auto`（SM90 自动走 `marlin`，小批量提速 `1.24×–1.28×`）**，**纯 Prefill 池则显式加上 `--moe-runner-backend flashinfer_mxfp4`**（大批量 `M ≥ 512` 走 CUTLASS SM90 吞吐更高），两段各自落在最优区间里。
 
@@ -168,7 +168,7 @@ $$\frac{N_P}{N_D} = \frac{(1 - h)\,L_{\text{in}}}{L_{\text{out}}} \cdot \frac{R_
 
 ### 4.3 跨三机 24 卡与单机 3 卡实测结果：尾延迟消除与 P:D 配比权衡
 
-跨三机 24 张 H20（`24×Colocated` 混布、`12P12D` 均衡分离、`16P8D` 偏 Prefill 分离）在 `16 / 32 / 48 / 64` 四档设定总 QPS 下的实测结果汇总于表 5 与图 10：
+跨三机 24 张 H20（`24×Colocated` 混布、`12P12D` 均衡分离、`16P8D` 偏 Prefill 分离）在 `16 / 32 / 48 / 64` 四档设定总 QPS 下的实测结果汇总于表 5 与图 6：
 
 | 集群拓扑（24×H20 RoCE） | 设定 QPS | 完成数 | 实际 QPS | 前缀命中 | TTFT p50 / p95 / p99 (ms) | TPOT p50 / p95 / p99 (ms) | E2E p95 (ms) | SLO 达标率 | SLO Goodput (req/s / tok/s) |
 | :--- | ---: | ---: | ---: | ---: | :---: | :---: | ---: | ---: | :---: |
@@ -185,9 +185,9 @@ $$\frac{N_P}{N_D} = \frac{(1 - h)\,L_{\text{in}}}{L_{\text{out}}} \cdot \frac{R_
 | **`pd_16p8d_24gpu`** | 48 | 2,035 | 45.22 | 76.69% | `156.9 /` **`360.3 / 496.2`** | `9.33 / 9.36 / 9.38` | **2,693.5** | **100.00%** | `45.22 / 11,576.9` |
 | **`pd_16p8d_24gpu`** | **64** | **2,641** | **58.69** | **76.64%** | **`194.7 / 466.2 / 571.8`** | `13.95 / 14.01 / 14.11` | 3,945.5 | **100.00%** | `58.69 / 15,024.4` |
 
-![跨三节点 24×H20（RoCE，SGLang + Mooncake）PD 分离实测](../assets/figures/fig10_h20_pd_24gpu_roce.svg)
+![跨三节点 24×H20（RoCE，SGLang + Mooncake）PD 分离实测](../assets/figures/fig6_h20_pd_24gpu_roce.svg)
 
-*图 10　跨三节点 24 张 H20（RoCE）上的 Qwen2.5-7B-Instruct（BF16，ISL=4,096 / OSL=256，共享前缀 3,072 tokens）实测对比。每档预热 15 s、统计 45 s 稳态窗口。*
+*图 6　跨三节点 24 张 H20（RoCE）上的 Qwen2.5-7B-Instruct（BF16，ISL=4,096 / OSL=256，共享前缀 3,072 tokens）实测对比。每档预热 15 s、统计 45 s 稳态窗口。*
 
 作为小规模基线对照，单机 3 卡（`A1`：`colocated_3gpu` vs `pd_2p1d_3gpu`，QPS `2 / 4 / 6 / 8`，8/8 档全部 `100%` 达标）的实测摘要见表 6：
 
@@ -204,9 +204,7 @@ $$\frac{N_P}{N_D} = \frac{(1 - h)\,L_{\text{in}}}{L_{\text{out}}} \cdot \frac{R_
 
 ---
 
-## 5. 向上延伸：VLM 视觉 Token 算力墙与异步 RL 采样监控
-
-### 5.1 高分辨率多模态（VLM）的 Prefill 算力墙与算法-系统协同
+## 5. 向上延伸：高分辨率多模态（VLM）的 Prefill 算力墙与算法-系统协同
 
 把输入从文本换成高分辨率图片或视频帧，H20 的 `148 TFLOPS` 算力天花板会来得更早。主流动态分辨率 VLM 对一张 1080p/2K 截图切片后，轻松产生 `1,500–4,000+` 个视觉 Token：
 - 仅单张图片的语言主干 Prefill 就把批量 $M$ 推到了远超 `47 FLOP/B` 拐点的深算力受限区，且自注意力随视觉 Token 数按 $O(N^2)$ 增长；
@@ -216,25 +214,19 @@ $$\frac{N_P}{N_D} = \frac{(1 - h)\,L_{\text{in}}}{L_{\text{out}}} \cdot \frac{R_
 
 工程落地时有一条很实用的取舍：**核心剪枝选择逻辑尽量用纯 GPU 张量向量化写（避免复杂的自定义厂商汇编和动态控制流）**。这样在 H20 上验证完精度和加速收益后，迁移到昆仑芯、海光 DCU 等国产异构加速卡上几乎零改造成本，不会把算法绑死在单一硬件生态里。
 
-### 5.2 异步 RL 后训练链路里的推理采样滞后（`veRL #8954`）
-
-在大模型后训练（RLHF / GRPO / DAPO）集群里，推理引擎（vLLM / SGLang）同样是吃卡大户。为了把 H20 卡利用率拉满，越来越多框架采用异步架构把 Rollout 采样和策略训练拆开并行跑。但异步解耦会带来一个隐蔽的资源黑洞：**当 Rollout 队列积压或权重同步慢半拍时，采回来的轨迹已经落后当前策略好几步（Rollout Staleness），在 PPO 裁剪环节被大比例静默丢弃**，表面上看 GPU 利用率 90%+，实际上大量采样算力全做了无用功。
-
-在提交给 `veRL` 的 [`verl-project/verl#8954`](https://github.com/verl-project/verl/pull/8954)（社区审稿中）里，我们针对这条异步链路补上了采样滞后步数和 PPO 静默裁剪比例的监控与告警，让集群在同步漂移刚冒头时就能立刻暴露出来，不至于白跑几小时无效 Rollout。
-
 ---
 
 ## 6. 全系列总结：NVIDIA H20 推理性能调优决策表
 
-把上、中、下三篇的实测数据和源码案例压成一张自底向上的排查表，基本覆盖了在 H20 集群上做推理优化的主链路：
+把上、下两篇的实测数据与源码排查压成一张自底向上的决策表，覆盖了在 H20 集群上做大模型推理优化的主链路：
 
 | 排查层级 | H20 关键硬件 / 系统特征 | 优先排查动作与实测参考 |
 | :--- | :--- | :--- |
 | **L1 · 架构与后端路由** | SM90 无原生 FP4 TC；BF16 实测拐点 `~47.1 FLOP/B`（`M=32→64`） | 核查量化与分组 GEMM 选核：Decode 走 W4A16 访存优化后端（[`SGLang #54712`](https://github.com/sgl-project/sglang/pull/54712)，已合入 `main`，TP4 提速 `1.24×–1.28×`）；重 Prefill 池按需显式切回 `flashinfer_mxfp4` |
-| **L2 · Decode 热路径清理** | `M ≤ 32` 访存/启动受限（有效带宽 `~2.87 TB/s`） | 用 `nsys` 清查隐式拷贝（`vLLM #72208`、`Triton #13196`、`FlagGems #11108`）、冗余 `zeros`（`vLLM #73278`）、小核元数据碎片（`Triton #13143`、`FlashInfer #10444`）、高频 `K==1` 特化（`SGLang #55711`）和 Host 选核剪枝（`DeepGEMM #560`）；全部用 256 MiB 清 L2 + 配对 ABBAAB 验收 |
+| **L2 · Decode 热路径排查** | `M ≤ 32` 访存/启动受限（有效带宽 `~2.87 TB/s`） | 用 `nsys` 清查隐式 `Memcpy DtoD` / `.contiguous()`、冗余 `torch.zeros()`、元数据小核启动碎片与高频分支开销；统一按 256 MiB 清 L2 + 配对 ABBAAB + Eager/Graph 双模式验收 |
 | **L3 · 多级 KV Cache 与水位** | 长前缀工作集易击穿单卡 GPU KV 池并诱发同卡 6× TPOT 干扰 | 启用 GPU + Host DRAM 分级缓存（4K/8K 实测 TTFT p50 降 **68.0% / 78.8%**，TPOT p95 降 **82.7% / 83.8%**）；稳定前缀按 `page_size` 对齐；按 1:1 冷启动 RSS 核定 Host 配额；用超块阈值的数据面保活探针防租约过期 |
-| **L4 · 集群配比与算法协同** | 24 卡混布 `QPS≥32` 易击穿 50ms TPOT SLO；冷/热前缀改变均衡 `N_P/N_D`；VLM 直撞算力墙 | 跨机 RoCE `SGLang + Mooncake` PD 分离（24×H20 实测 **TPOT p99 降 74.4%–82.9%**，`12P12D` 峰值 Goodput **60.24 req/s**，`16P8D` TTFT p95 较混布降 **14.7%–38.0%**）；VLM 前移免训练视觉剪枝；异步 RL 接入滞后监控（[`veRL #8954`](https://github.com/verl-project/verl/pull/8954)） |
+| **L4 · 集群配比与算法协同** | 24 卡混布 `QPS≥32` 易击穿 50ms TPOT SLO；冷/热前缀改变均衡 `N_P/N_D`；VLM 直撞算力墙 | 跨机 RoCE `SGLang + Mooncake` PD 分离（24×H20 实测 **TPOT p99 降 74.4%–82.9%**，`12P12D` 峰值 Goodput **60.24 req/s**，`16P8D` TTFT p95 较混布降 **14.7%–38.0%**）；VLM 前移免训练视觉剪枝 |
 
 ---
 
-返回仓库首页：[sm90-h20-llm-perf-cookbook](../README.md) · 重温 [上篇](01_h20_roofline_and_sm90_pitfalls.md) · 重温 [中篇](02_h20_decode_zero_copy_and_fusion.md)
+返回仓库首页：[sm90-h20-llm-perf-cookbook](../README.md) · 重温 [上篇](01_h20_roofline_and_sm90_pitfalls.md)

@@ -2,9 +2,9 @@
 
 > Language: **简体中文** | [English](README_en.md)
 
-面向 **NVIDIA H20 SXM（SM90, 96 GB HBM3, 4.0 TB/s, 148 TFLOPS BF16）** 的大模型推理性能分析报告（上、中、下全三篇）、真机实测数据，以及提交至主流推理引擎与算子库的上游优化实践汇总。
+面向 **NVIDIA H20 SXM（SM90, 96 GB HBM3, 4.0 TB/s, 148 TFLOPS BF16）** 的大模型推理性能分析报告（上、下两篇），涵盖 Roofline 单卡实测、微秒级测速规范、已合入 SGLang 主干的 SM90 MXFP4 MoE 路由修复（[`#54712`](https://github.com/sgl-project/sglang/pull/54712)），以及单卡多级 KV Cache 与跨三机 24 卡 RoCE PD 分离压测分析。
 
-![NVIDIA H20 实测汇总：9 项推理引擎与算子库 PR 加速比一览](assets/figures/fig7_h20_cookbook_overview_summary.svg)
+![NVIDIA H20 与 H100 的 BF16 Roofline 及单卡 H20 真机 14 组 GEMM 实测](assets/figures/fig1_h100_vs_h20_roofline.svg)
 
 ---
 
@@ -22,36 +22,16 @@
 
 ---
 
-## 2. 技术报告目录（中英双语 · 全三篇已完成）
+## 2. 技术报告目录（中英双语 · 上下两篇）
 
 | 篇目 | 简体中文版 | English Version | 核心内容与真机数据 |
 | :--- | :--- | :--- | :--- |
-| **上篇 / Part 1** | [Roofline 特征、基准测试方法与 MXFP4 MoE 路由修复](articles/01_h20_roofline_and_sm90_pitfalls.md) | [Roofline Bounds, Benchmarking & MXFP4 MoE Routing](articles/en/01_h20_roofline_and_sm90_pitfalls.md) | H100 vs H20 Roofline、**14 组 H20 BF16 GEMM 实测与 L2 驱逐对照**、ABBAAB 规范、已合入主干的 [`SGLang #54712`](https://github.com/sgl-project/sglang/pull/54712)（图 1–3） |
-| **中篇 / Part 2** | [Decode 热路径的拷贝消除、调度融合与算子特化](articles/02_h20_decode_zero_copy_and_fusion.md) | [Decode Hot-Path Zero-Copy, Fusion & Specialization](articles/en/02_h20_decode_zero_copy_and_fusion.md) | 四类解码热路径开销定量分析、8 项上游 PR 改造与 H20 实测对照表、排查清单（图 4–7） |
-| **下篇 / Part 3** | [多级 KV Cache、跨机 24 卡 PD 分离实测与系统协同](articles/03_h20_kv_cache_pd_disagg_and_vlm.md) | [Multi-Tier KV Cache, 24-GPU PD Disaggregation & Co-Design](articles/en/03_h20_kv_cache_pd_disagg_and_vlm.md) | **单卡多级 KV Cache 实测**（TTFT p50 `−68.0% / −78.8%`、TPOT p95 `−82.7% / −83.8%`）、**跨三节点 `24×H20`（RoCE）与单机 `3×H20` PD 分离压测（31,200 请求）**、`page_size=16/64` 对齐、Host RSS 与 `veRL #8954`（图 8–10） |
+| **上篇 / Part 1** | [Roofline 特征、基准测试方法与 MXFP4 MoE 路由修复](articles/01_h20_roofline_and_sm90_pitfalls.md) | [Roofline Bounds, Benchmarking & MXFP4 MoE Routing](articles/en/01_h20_roofline_and_sm90_pitfalls.md) | H100 vs H20 Roofline、**14 组 H20 BF16 GEMM 实测与 L2 驱逐对照**、ABBAAB 测速规范、已合入主干的 [`SGLang #54712`](https://github.com/sgl-project/sglang/pull/54712) 深度复盘（图 1–3） |
+| **下篇 / Part 2** | [多级 KV Cache、跨机 24 卡 PD 分离实测与系统协同](articles/02_h20_kv_cache_pd_disagg_and_vlm.md) | [Multi-Tier KV Cache, 24-GPU PD Disaggregation & Co-Design](articles/en/02_h20_kv_cache_pd_disagg_and_vlm.md) | **单卡多级 KV Cache 实测**（TTFT p50 `−68.0% / −78.8%`、TPOT p95 `−82.7% / −83.8%`）、**跨三节点 `24×H20`（RoCE）与单机 `3×H20` PD 分离压测（31,200 请求）**、`page_size=16/64` 对齐、Host RSS 与 VLM 系统协同（图 4–6） |
 
 ---
 
-## 3. 上游 PR 实测索引
-
-下表记录本系列引用的全部 10 项公开 PR（状态随上游仓库合并进度更新）：
-
-| 仓库 | PR | 优化类型 | NVIDIA H20 实测收益 / 作用 | 数值与测试验收 | 当前状态 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `sgl-project/sglang` | [#54712](https://github.com/sgl-project/sglang/pull/54712) | SM90 路由 + TP4 非均匀对齐 | 1.24×–1.28× TP4+AR（Kernel 1.41×–1.47×） | `cos = 0.999990`, 0 NaN | **已合入 `main`** |
-| `vllm-project/vllm` | [#72208](https://github.com/vllm-project/vllm/pull/72208) | 零拷贝（Bailing 线性解码步长直读） | 1.47×–1.97×（CUDA Graph / Eager） | Bitwise 一致 | 社区审稿中 |
-| `vllm-project/vllm` | [#73278](https://github.com/vllm-project/vllm/pull/73278) | 消零（AWQ Split-K `zeros` → `empty`） | 1.06×–1.15×（CUDA Graph / Eager） | Bitwise + NaN 投毒单测 | 社区审稿中 |
-| `triton-lang/triton` | [#13196](https://github.com/triton-lang/triton/pull/13196) | 零拷贝（3D MoE MXFP 专家权重量化） | 1.99×–2.49×（CUDA Graph） | 打包值与 Scale 一致 | 社区审稿中 |
-| `triton-lang/triton` | [#13143](https://github.com/triton-lang/triton/pull/13143) | 调度融合（小批 MoE Ragged 单核化） | 1.83×–2.03×（CUDA Graph） | Bitwise 一致（26 用例） | 社区审稿中 |
-| `sgl-project/sglang` | [#55711](https://github.com/sgl-project/sglang/pull/55711) | 特化归约（Fused Top-1 Logprob） | 1.42×–1.82×（`k=2` 对照 1.00×） | Bitwise + FP64 对齐 | 社区审稿中 |
-| `flashinfer-ai/flashinfer` | [#10444](https://github.com/flashinfer-ai/flashinfer/pull/10444) | 调度融合（`segment_packbits` BlockScan） | 2.18×–2.35×（FA2 `plan+run` 1.33×） | Bitwise 一致 | 社区审稿中 |
-| `deepseek-ai/DeepGEMM` | [#560](https://github.com/deepseek-ai/DeepGEMM/pull/560) | 选核剪枝（SM90 Eager Dispatch） | 1.12×–1.31×（`M=4096` 对照 1.00×） | 选核与输出 Bitwise 一致 | 社区审稿中 |
-| `flagos-ai/FlagGems` | [#11108](https://github.com/flagos-ai/FlagGems/pull/11108) | 零拷贝（2D 行填充 ReGLU） | 1.38×–3.41×（Graph + L2 Flush） | `max_abs_diff = 0.0` | 社区审稿中 |
-| `verl-project/verl` | [#8954](https://github.com/verl-project/verl/pull/8954) | 异步 RL 可观测（Rollout 滞后与裁剪告警） | 及时暴露异步采样滞后与 PPO 静默裁剪 | 单元与回归测试通过 | 社区审稿中 |
-
----
-
-## 4. 仓库目录
+## 3. 仓库目录
 
 ```text
 sm90-h20-llm-perf-cookbook/
@@ -59,16 +39,14 @@ sm90-h20-llm-perf-cookbook/
 ├── README_en.md                           # English README
 ├── articles/
 │   ├── 01_h20_roofline_and_sm90_pitfalls.md
-│   ├── 02_h20_decode_zero_copy_and_fusion.md
-│   ├── 03_h20_kv_cache_pd_disagg_and_vlm.md
+│   ├── 02_h20_kv_cache_pd_disagg_and_vlm.md
 │   └── en/
 │       ├── 01_h20_roofline_and_sm90_pitfalls.md
-│       ├── 02_h20_decode_zero_copy_and_fusion.md
-│       └── 03_h20_kv_cache_pd_disagg_and_vlm.md
-├── assets/figures/                        # 中文图表（SVG）
-│   └── en/                                # English figures (SVG)
+│       └── 02_h20_kv_cache_pd_disagg_and_vlm.md
+├── assets/figures/                        # 中文矢量图表（SVG）
+│   └── en/                                # English vector figures (SVG)
 ├── data/
-│   └── h20_part3_results.json             # 脱敏真机实测记录（实验 A 3卡/24卡 PD + 实验 B 多级缓存 + 实验 C Roofline）
+│   └── h20_benchmark_results.json         # 脱敏真机实测记录（实验 A 3卡/24卡 PD + 实验 B 多级缓存 + 实验 C Roofline）
 └── LICENSE
 ```
 

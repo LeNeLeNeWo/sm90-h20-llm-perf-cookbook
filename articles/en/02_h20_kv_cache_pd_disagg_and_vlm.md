@@ -1,14 +1,14 @@
-# LLM Inference Performance on NVIDIA H20 (SM90) — Part 3: Multi-Tier KV Cache, 24-GPU Cross-Node PD Disaggregation & System Co-Design
+# LLM Inference Performance on NVIDIA H20 (SM90) — Part 2: Multi-Tier KV Cache, 24-GPU Cross-Node PD Disaggregation & System Co-Design
 
-> Language: [简体中文](../03_h20_kv_cache_pd_disagg_and_vlm.md) | **English**
+> Language: [简体中文](../02_h20_kv_cache_pd_disagg_and_vlm.md) | **English**
 
-Part 3 of the *NVIDIA H20 (SM90) LLM Inference Performance Analysis* series. See [Part 1](01_h20_roofline_and_sm90_pitfalls.md) for the 14-point H20 Roofline sweep and `SGLang #54712`, and [Part 2](02_h20_decode_zero_copy_and_fusion.md) for decode hot-path kernel optimizations. All sanitized measurements—single-H20 multi-tier KV Cache request traces, 12 page-alignment runs, 5 host-RSS watermarks, plus single-node 3-GPU (8 tiers) and 3-node 24-GPU RoCE (12 tiers, 31,200 sampled requests) `SGLang + Mooncake` PD disaggregation sweeps—live in [`data/h20_part3_results.json`](../../data/h20_part3_results.json).
+Part 2 of the *NVIDIA H20 (SM90) LLM Inference Performance Analysis* series. See [Part 1](01_h20_roofline_and_sm90_pitfalls.md) for the 14-point H20 Roofline sweep, benchmarking discipline, and the merged `SGLang #54712` case study. All sanitized measurements—single-H20 multi-tier KV Cache request traces, 12 page-alignment runs, 5 host-RSS watermarks, plus single-node 3-GPU (8 tiers) and 3-node 24-GPU RoCE (12 tiers, 31,200 sampled requests) `SGLang + Mooncake` PD disaggregation sweeps—live in [`data/h20_benchmark_results.json`](../../data/h20_benchmark_results.json).
 
 ---
 
 ## 1. How H20's Hardware Ratio Propagates to the Serving Layer
 
-Parts 1 and 2 pinned down both sides of a single NVIDIA H20: inside `M ≤ 32`, H20 sustains `~2.87 TB/s` of effective HBM bandwidth and decodes cleanly once wrapper copies and launch fragmentation are removed; above `M = 64` (`~47.1 FLOP/B`), compute saturates quickly around `~135 TFLOPS`.
+Part 1 pinned down both sides of a single NVIDIA H20: inside `M ≤ 32`, H20 sustains `~2.87 TB/s` of effective HBM bandwidth and decodes cleanly once wrapper copies and launch fragmentation are removed; above `M = 64` (`~47.1 FLOP/B`), compute saturates quickly around `~135 TFLOPS`.
 
 In long-context serving, that hardware ratio amplifies three system-level bottlenecks:
 
@@ -43,7 +43,7 @@ We compare `baseline` (prefix cache disabled), `gpu_only` (GPU Radix Cache only)
 
 ### 2.2 Core Results: Joint TTFT Drop & Colocated TPOT Relief
 
-Table 1 and Figure 8 report end-to-end latencies (including client-to-server queueing):
+Table 1 and Figure 4 report end-to-end latencies (including client-to-server queueing):
 
 | Cache Mode | ISL | Working Set (tok) | Token Hit Rate | TTFT p50 (ms) | TTFT p95 (ms) | TPOT p50 (ms) | TPOT p95 (ms) | Peak Host RSS (GiB) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -54,9 +54,9 @@ Table 1 and Figure 8 report end-to-end latencies (including client-to-server que
 | `gpu_only` | 8,192 | 65,280 | 0.00% | 1,951.76 | 3,111.68 | 5.92 | 36.82 | 16.20 |
 | **`gpu_host` (8 GiB)** | **8,192** | **65,280** | **99.61%** | **413.74** | **804.72** | **5.86** | **5.94** | **23.64** |
 
-![Single-H20 Multi-Tier KV Cache: TTFT Drop and Prefill-Decode TPOT Relief](../../assets/figures/en/fig8_h20_kv_cache_multitier.svg)
+![Single-H20 Multi-Tier KV Cache: TTFT Drop and Prefill-Decode TPOT Relief](../../assets/figures/en/fig4_h20_kv_cache_multitier.svg)
 
-*Figure 8. SGLang serving Qwen2.5-7B-Instruct in BF16 on one H20. The 4K and 8K labels give input lengths. The baseline has no prefix cache.*
+*Figure 4. SGLang serving Qwen2.5-7B-Instruct in BF16 on one H20. The 4K and 8K labels give input lengths. The baseline has no prefix cache.*
 
 First, once the active working set exceeds GPU capacity, **`gpu_only` collapses to 0.00% hit rate**: sequential replay evicts every prefix from the `24,576`-token LRU pool before its next reuse, leaving `gpu_only` indistinguishable from disabling caching altogether (`904.65 vs 899.72 ms`, `1,951.76 vs 1,950.89 ms`).
 
@@ -66,7 +66,7 @@ Second, adding 8 GiB of Host DRAM transforms both prefill and decode latency. Mo
 
 ### 2.3 Per-Wave Forensics: Why `TPOT p50` Is `19.77 ms` on 4K, `5.91 ms` on 8K, Yet `p95` Is `34–37 ms` on Both
 
-Looking closely at the raw per-request arrays in `data/h20_part3_results.json` resolves an otherwise puzzling discrepancy—why `baseline_8192` shows a calm `5.91 ms` TPOT median despite a `36.80 ms` TPOT p95, and why `gpu_host_8192` jumps from `413.7 ms` TTFT p50 to `804.7 ms` p95:
+Looking closely at the raw per-request arrays in `data/h20_benchmark_results.json` resolves an otherwise puzzling discrepancy—why `baseline_8192` shows a calm `5.91 ms` TPOT median despite a `36.80 ms` TPOT p95, and why `gpu_host_8192` jumps from `413.7 ms` TTFT p50 to `804.7 ms` p95:
 
 | Suite | Wave Req 1 (TTFT / TPOT) | Wave Req 2 (TTFT / TPOT) | Wave Req 3 (TTFT / TPOT) | Admission & Contention Mechanics |
 | :--- | :---: | :---: | :---: | :--- |
@@ -85,7 +85,7 @@ Two practical lessons stand out:
 
 ### 3.1 Off-by-One Page Boundary Sensitivity (`page_size = 16` vs. `64`)
 
-Testing `page_size = 16` and `64` at aligned lengths `512`, `2,048`, and `4,096` against `L - 1` (each with 32 unshared suffix tokens) produces the 12-row alignment table below (Figure 9(a)):
+Testing `page_size = 16` and `64` at aligned lengths `512`, `2,048`, and `4,096` against `L - 1` (each with 32 unshared suffix tokens) produces the 12-row alignment table below (Figure 5(a)):
 
 | `page_size` | Nominal `L` | Actual Prefix (`L / L-1`) | Cached Tokens | Token Hit Rate | Off-by-One Drop | TTFT p50 (ms) |
 | ---: | ---: | :---: | :---: | :---: | ---: | :---: |
@@ -96,7 +96,7 @@ Testing `page_size = 16` and `64` at aligned lengths `512`, `2,048`, and `4,096`
 | 64 | 2,048 | `2,048 / 2,047` | `2,048 / 1,984` | `98.46% → 95.43%` | **−3.03 pp (63 tok lost)** | `121.46 / 119.73` |
 | 64 | 4,096 | `4,096 / 4,095` | `4,096 / 4,032` | `99.22% → 97.70%` | **−1.53 pp (63 tok lost)** | `34.87 / 47.98` |
 
-Table 3 and Figure 9(a) use unrounded hit rates to calculate the loss in percentage points.
+Table 3 and Figure 5(a) use unrounded hit rates to calculate the loss in percentage points.
 
 > Note: With 4 samples per cell, individual TTFTs fluctuate depending on whether the first batch pulls from Host DRAM or hits hot GPU RadixTree pages; the deterministic invariant is exact cached tokens $\lfloor L / P \rfloor \cdot P$.
 
@@ -104,7 +104,7 @@ Falling 1 token short of a page boundary invalidates up to `P - 1` tokens, makin
 
 ### 3.2 Host DRAM Quota vs. Cold-Start RSS
 
-Table 4 and Figure 9(b) show process-tree cold-start and full-run peak RSS (summed across worker processes, which may double-count shared pages):
+Table 4 and Figure 5(b) show process-tree cold-start and full-run peak RSS (summed across worker processes, which may double-count shared pages):
 
 | Config | Host Quota (GiB) | `page_size` | Cold-Start Peak RSS (GiB) | Full-Run Peak RSS (GiB) |
 | :--- | ---: | ---: | ---: | ---: |
@@ -115,9 +115,9 @@ Table 4 and Figure 9(b) show process-tree cold-start and full-run peak RSS (summ
 
 Two facts stand out: `page_size = 16` vs. `64` has negligible RSS impact (`11.84 vs 11.89 GiB` startup; `23.64 vs 23.66 GiB` peak), whereas doubling Host DRAM quota from `8 → 16 GiB` lifts cold-start RSS by **`+7.50 GiB`** (nearly 1:1). Leaving oversized default host-cache reservations (hundreds of GiB to 1 TiB) inside memory-capped containers reliably triggers cold-start OOM kills during weight loading; always size host cache backward from `cgroup_limit - model_load_peak_rss - safety_headroom`.
 
-![Page Alignment Sensitivity, Host RSS Watermarks & H20 P:D Ratio Model](../../assets/figures/en/fig9_h20_page_rss_and_pd_sizing.svg)
+![Page Alignment Sensitivity, Host RSS Watermarks & H20 P:D Ratio Model](../../assets/figures/en/fig5_h20_page_rss_and_pd_sizing.svg)
 
-*Figure 9. Panels (a) and (b) report measurements on one H20. Panel (c) estimates the prefill-to-decode GPU ratio with a first-order model.*
+*Figure 5. Panels (a) and (b) report measurements on one H20. Panel (c) estimates the prefill-to-decode GPU ratio with a first-order model.*
 
 ### 3.3 Silent Lease Expiration & Health-Check False Positives in External KV Clusters
 
@@ -140,7 +140,7 @@ When concurrency rises or prefixes are only partially cached, colocated Prefill 
 
 $$\frac{N_P}{N_D} = \frac{(1 - h)L_{\text{in}}}{L_{\text{out}}} \cdot \frac{R_D}{R_P}$$
 
-Plugging in our measured single-H20 `Qwen2.5-7B-Instruct` BF16 prefill rate ($R_P^{\text{H20}} \approx 9.1\text{k tok/s}$ at 4K, dipping to `~8.2k tok/s` at 8K) alongside H20's `0.15×` compute / `1.19×` HBM bandwidth ratio vs. H100 shifts $N_P / N_D$ upward by **`~6×–7×`** relative to H100 (Figure 9(c)):
+Plugging in our measured single-H20 `Qwen2.5-7B-Instruct` BF16 prefill rate ($R_P^{\text{H20}} \approx 9.1\text{k tok/s}$ at 4K, dipping to `~8.2k tok/s` at 8K) alongside H20's `0.15×` compute / `1.19×` HBM bandwidth ratio vs. H100 shifts $N_P / N_D$ upward by **`~6×–7×`** relative to H100 (Figure 5(c)):
 - **Cold-prefix workloads ($h = 0$)**: Across `ISL/OSL = 8` (`4K/512`) to `16` (`4K/256`), traffic that runs `1P2D` or `1P1D` on H100 shifts to **`2P1D`–`3P1D`** on H20;
 - **Prefix-cached workloads (e.g., `cache_aware` routing at $h \approx 0.75$)**: On `4K/256`, uncached prefill drops to $L_{\text{in, eff}} \approx 1{,}024$ (effective ratio `4`), bringing steady-state throughput balance back near **`1:1` (`12P12D`)**, while **`2:1` (`16P8D`)** trades decode pool capacity for extra prefill headroom and lower TTFT queueing. Our 24-GPU sweep below verifies both regimes directly.
 
@@ -153,7 +153,7 @@ We executed all 20 planned load tiers across both a **3-node × 8-GPU (`24×H20`
 - **Model & Engine Knobs**: `Qwen/Qwen2.5-7B-Instruct` (BF16), `page_size = 16`, `mem_fraction_static = 0.72`, `chunked_prefill_size = 2,048` on Prefill/Colocated workers, `cuda_graph_max_batch = 32` on Decode/Colocated workers, `cache_aware` prefix-affinity routing for Prefill, and round-robin Decode selection;
 - **Workload & SLO Definition**: `ISL = 4,096`, `OSL = 256` across 8 prefix groups (`3,072` shared prefix tokens + `1,024` unique suffix tokens; `75%` steady-state prefix ceiling). Each tier runs a fixed arrival trace with `15 s` warmup followed by a `45 s` steady measurement window (excluding warmup-issued and post-window completions). **SLOs are `TTFT ≤ 1,500 ms` and `TPOT ≤ 50 ms/tok`**; `SLO Goodput` counts requests (or output tokens) meeting both bounds divided by `45 s`.
 
-Table 5 and Figure 10 compare `24×Colocated`, `12P12D (1:1)`, and `16P8D (2:1)` across `16 / 32 / 48 / 64 QPS` on **24 H20 GPUs**:
+Table 5 and Figure 6 compare `24×Colocated`, `12P12D (1:1)`, and `16P8D (2:1)` across `16 / 32 / 48 / 64 QPS` on **24 H20 GPUs**:
 
 | Topology (`24×H20`) | Target QPS | Completed | Actual QPS | Prefix Hit | TTFT p50 / p95 / p99 (ms) | TPOT p50 / p95 / p99 (ms) | E2E p95 (ms) | SLO Met | SLO Goodput (req/s / tok/s) |
 | :--- | ---: | ---: | ---: | ---: | :---: | :---: | ---: | ---: | :---: |
@@ -170,9 +170,9 @@ Table 5 and Figure 10 compare `24×Colocated`, `12P12D (1:1)`, and `16P8D (2:1)`
 | `pd_16p8d_24gpu` | 48 | 2,035 | 45.22 | 76.69% | `156.9 /` **`360.3`** `/ 496.2` | `9.33 / 9.36 / 9.38` | **2,693.5** | **100.00%** | `45.22 / 11,577` |
 | **`pd_16p8d_24gpu`** | **64** | **2,641** | **58.69** | **76.64%** | **`194.7 / 466.2 / 571.8`** | `13.95 / 14.01 / 14.11` | 3,945.5 | **100.00%** | `58.69 / 15,024` |
 
-![3-Node 24×H20 (RoCE, SGLang + Mooncake) PD Disaggregation Sweep](../../assets/figures/en/fig10_h20_pd_24gpu_roce.svg)
+![3-Node 24×H20 (RoCE, SGLang + Mooncake) PD Disaggregation Sweep](../../assets/figures/en/fig6_h20_pd_24gpu_roce.svg)
 
-*Figure 10. Cross-node 24-H20 (RoCE) comparison of colocated serving against `12P12D` and `16P8D` disaggregation on `Qwen2.5-7B-Instruct` (`ISL=4,096 / OSL=256`, ~75% prefix hit, 45 s steady windows).*
+*Figure 6. Cross-node 24-H20 (RoCE) comparison of colocated serving against `12P12D` and `16P8D` disaggregation on `Qwen2.5-7B-Instruct` (`ISL=4,096 / OSL=256`, ~75% prefix hit, 45 s steady windows).*
 
 Table 6 summarizes the companion **single-node `3×H20`** control sweep (`2 / 4 / 6 / 8 QPS`):
 
@@ -200,17 +200,11 @@ Router diagnostics pinpointed the cause: `sglang-router` populates its asynchron
 
 ---
 
-## 5. Algorithm-System Co-Design: VLM Prefill Walls & Async RL Telemetry
-
-### 5.1 High-Resolution VLM Prefill Walls on H20
+## 5. Algorithm-System Co-Design: High-Resolution VLM Prefill Walls on H20
 
 High-resolution images or video frames turn a single multimodal request into `1,500–4,000+` visual tokens—pushing H20 well past its `~47 FLOP/B` ridge into compute-bound FFN execution (`135–148 TFLOPS`) plus $O(N^2)$ attention, while inflating per-request KV Cache with redundant background patches.
 
 At that point, kernel fusion alone cannot defeat $O(N^2)$ scaling. Moving **training-free visual token pruning** ahead of the LLM backbone (combining local spatial redundancy scoring, GPU-vectorized greedy selection, and cross-layer budget reallocation) cuts both Prefill FLOPs and KV Cache memory directly at the source. Implementing the selection step with pure GPU tensor vectorization (avoiding vendor-specific assembly or complex control flow) also keeps the optimization portable from NVIDIA H20 to domestic heterogeneous accelerators without rewriting custom kernels.
-
-### 5.2 Async RL Post-Training: Rollout Staleness Telemetry (`veRL #8954`)
-
-In modern RLHF / GRPO / DAPO training pipelines, inference engines (`vLLM` / `SGLang`) serve as the rollout generator while policy updates run asynchronously to keep H20 clusters utilized. When rollout queues back up or weight syncs lag, stale trajectories silently get clipped away by PPO—leaving GPU utilization high while effective training progress drops. In [`verl-project/verl#8954`](https://github.com/verl-project/verl/pull/8954) (under review), we added explicit staleness-step and silent PPO clipping rate telemetry/alerts so mixed training-inference clusters surface synchronization drift immediately.
 
 ---
 
@@ -219,10 +213,10 @@ In modern RLHF / GRPO / DAPO training pipelines, inference engines (`vLLM` / `SG
 | Layer | H20 Hardware / System Trait | Priority Actions & Empirical References |
 | :--- | :--- | :--- |
 | **L1 · Arch & Backend Routing** | SM90 lacks native FP4 TC; empirical BF16 ridge `~47.1 FLOP/B` (`M=32→64`) | Route SM90 MXFP4 decode to W4A16-tuned kernels ([`SGLang #54712`](https://github.com/sgl-project/sglang/pull/54712), merged, `1.24×–1.28×` TP4); keep CUTLASS SM90 for heavy prefill |
-| **L2 · Decode Hot Path** | `M ≤ 32` is HBM/launch-bound (`~2.87 TB/s` effective I/O) | Strip `Memcpy DtoD` (`vLLM #72208`, `Triton #13196`, `FlagGems #11108`), redundant `zeros` (`vLLM #73278`), metadata chains (`Triton #13143`, `FlashInfer #10444`), `K==1` merge loops (`SGLang #55711`), and eager dispatch bloat (`DeepGEMM #560`); verify with 256 MiB L2 flush + ABBAAB |
+| **L2 · Decode Hot Path** | `M ≤ 32` is HBM/launch-bound (`~2.87 TB/s` effective I/O) | Profile with `nsys` to remove implicit `Memcpy DtoD` / `.contiguous()`, redundant `torch.zeros()`, tiny metadata launch chains, and eager host-dispatch bloat; verify with 256 MiB L2 flush + paired ABBAAB in both Eager and CUDA Graph modes |
 | **L3 · Multi-Tier KV & Sizing** | Working-set overflow causes LRU thrashing and 6× colocated TPOT stalls | Enable GPU + Host DRAM caching (`−68.0% / −78.8%` TTFT p50, `−82.7% / −83.8%` TPOT p95); align stable prefixes to `page_size`; cap Host quota via 1:1 cold-start RSS; use >chunk-size data-plane keepalive probes |
-| **L4 · Cluster & Co-Design** | `24×Colocated` breaches TPOT SLO at `≥32 QPS`; VLM hits 148 TFLOPS wall | Deploy RoCE PD disaggregation (`24×H20`: **`−74%` to `−83%` TPOT p99, `−69%` to `−79%` E2E p95**; at 75% prefix hit `12P12D` peaks at `60.24 req/s` Goodput while `16P8D` cuts TTFT p95 to `466 ms` / `−38.0%` at 32 QPS); apply portable pre-LLM visual token pruning; monitor async RL staleness ([`veRL #8954`](https://github.com/verl-project/verl/pull/8954)) |
+| **L4 · Cluster & Co-Design** | `24×Colocated` breaches TPOT SLO at `≥32 QPS`; VLM hits 148 TFLOPS wall | Deploy RoCE PD disaggregation (`24×H20`: **`−74%` to `−83%` TPOT p99, `−69%` to `−79%` E2E p95**; at 75% prefix hit `12P12D` peaks at `60.24 req/s` Goodput while `16P8D` cuts TTFT p95 to `466 ms` / `−38.0%` at 32 QPS); apply portable pre-LLM visual token pruning |
 
 ---
 
-Back to [README](../../README_en.md) · Revisit [Part 1](01_h20_roofline_and_sm90_pitfalls.md) · Revisit [Part 2](02_h20_decode_zero_copy_and_fusion.md)
+Back to [README](../../README_en.md) · Revisit [Part 1](01_h20_roofline_and_sm90_pitfalls.md)

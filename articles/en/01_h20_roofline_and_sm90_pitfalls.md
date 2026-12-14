@@ -2,7 +2,7 @@
 
 > Language: [简体中文](../01_h20_roofline_and_sm90_pitfalls.md) | **English**
 
-Part 1 of the *NVIDIA H20 (SM90) LLM Inference Performance Analysis* series. All three technical articles and sanitized raw hardware measurements live in [sm90-h20-llm-perf-cookbook](../../README_en.md).
+Part 1 of the *NVIDIA H20 (SM90) LLM Inference Performance Analysis* series. Both technical articles and sanitized raw hardware measurements live in [sm90-h20-llm-perf-cookbook](../../README_en.md).
 
 ---
 
@@ -17,7 +17,7 @@ Running unmodified defaults on H20 triggers two recurring failure modes:
 - **Mismatched quantization backends**: Dispatchers that only inspect model quantization format (`MXFP4`) or check `sm >= 90` route MoE layers into backends designed for native FP4 or large-batch GEMM throughput, leaving small-batch decode slower than memory-oriented W4A16 kernels.
 - **Compressed compute-bound threshold**: Medium batches (`M = 64–256`) that remain solidly memory-bound on H100 already saturate compute on H20. Conversely, inside the `M ≤ 32` decode window, the core GEMM finishes so quickly that a stray `.contiguous()` call or a few microseconds of metadata kernel launches suddenly account for a large share of step latency.
 
-This article establishes the empirical hardware bounds of H20 using both analytical Roofline curves and a 14-point single-H20 BF16 GEMM sweep, documents the microsecond-level benchmarking protocol used across all three parts, and walks through [`sgl-project/sglang#54712`](https://github.com/sgl-project/sglang/pull/54712) (merged into `main`), which fixes SM90 MXFP4 MoE routing and uneven `TP=4` sharding validation.
+This article establishes the empirical hardware bounds of H20 using both analytical Roofline curves and a 14-point single-H20 BF16 GEMM sweep, documents the microsecond-level benchmarking protocol used across both parts, and walks through [`sgl-project/sglang#54712`](https://github.com/sgl-project/sglang/pull/54712) (merged into `main`), which fixes SM90 MXFP4 MoE routing and uneven `TP=4` sharding validation.
 
 ---
 
@@ -52,7 +52,7 @@ For a BF16 $(M, K) \times (K, N)$ GEMM, total floating-point operations are $2MN
 
 $$I_{\text{GEMM}}(M, N, K) = \frac{MNK}{MK + KN + MN}$$
 
-CUDA Events bracket exactly one captured CUDA Graph replay of `torch.matmul` (96 samples per point). On L2-flushed rows, each replay is preceded by sweeping a `256 MiB` eviction buffer excluded from kernel timing. Raw samples are archived under `experiments.C` in [`data/h20_part3_results.json`](../../data/h20_part3_results.json):
+CUDA Events bracket exactly one captured CUDA Graph replay of `torch.matmul` (96 samples per point). On L2-flushed rows, each replay is preceded by sweeping a `256 MiB` eviction buffer excluded from kernel timing. Raw samples are archived under `experiments.C` in [`data/h20_benchmark_results.json`](../../data/h20_benchmark_results.json):
 
 | Batch `M` | Arithmetic Intensity (FLOP/B) | L2 Flush | H20 p50 / p95 (μs) | Effective TFLOPS | Effective I/O (GB/s) | H20 Regime | H100 Theoretical |
 | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
@@ -76,7 +76,7 @@ Four concrete engineering boundaries fall straight out of Figure 1 and this tabl
 1. **Empirical effective bandwidth is `~2.87 TB/s` (72% of peak), empirical BF16 compute ceiling is `135.23 TFLOPS` (91.4% of peak), and the actual ridge sits around `47.1 FLOP/B`.**
    Latency makes the knee unmistakable: from `M = 1` through `M = 32`, p50 stays nearly flat at `40.94–43.38 μs` because time is spent streaming the `112 MiB` weight tensor from HBM ($112\text{ MiB} / 2.87\text{ TB/s} \approx 40.9\ \mu\text{s}$). Doubling `M` from `32` to `64` jumps latency by `+47.7%` to `64.08 μs` (`117.29 TFLOPS`), after which every doubling of `M` scales runtime almost strictly `2×` (`64 → 120 → 233 → 457 → 898 → 1779 μs`).
 2. **`M ∈ [64, 256]` is the sharpest divergence zone between H20 and H100.**
-   At `M = 128` (`123.1 FLOP/B`), an H100 still sits more than `2×` below its `295 FLOP/B` ridge and remains bandwidth-bound; an H20 is already burning `125 TFLOPS` (92% of its empirical compute ceiling). In colocated serving, this explains why even moderately sized Chunked Prefill slices monopolize H20 Tensor Cores and stall concurrent decode steps (Part 3 documents a ~6× TPOT spike in raw per-wave traces).
+   At `M = 128` (`123.1 FLOP/B`), an H100 still sits more than `2×` below its `295 FLOP/B` ridge and remains bandwidth-bound; an H20 is already burning `125 TFLOPS` (92% of its empirical compute ceiling). In colocated serving, this explains why even moderately sized Chunked Prefill slices monopolize H20 Tensor Cores and stall concurrent decode steps (Part 2 documents a ~6× TPOT spike in raw per-wave traces).
 3. **Microsecond auxiliary overheads matter disproportionately at `M ≤ 32`.**
    When a large dense FFN projection takes `41–42 μs`, smaller ops—linear attention decode, MoE metadata prep, quantization packing, or top-1 logprob reduction—run in `2–35 μs`. One accidental `.contiguous()`, `torch.zeros()`, or multi-kernel launch chain easily doubles latency.
 4. **SM90 has no hardware shortcut for MXFP4.**
@@ -95,7 +95,7 @@ At microsecond scale, sloppy timing produces larger artifacts than real optimiza
 Hopper GPUs carry a `50 MiB` L2 cache. The two unflushed rows in Table 2 provide direct proof of how L2 residency distorts timing depending on the operating regime:
 - At `M = 16` (memory-bound, `15.92 FLOP/B`), even though the `112 MiB` weight matrix exceeds the 50 MiB L2, partial cache residency lowers unflushed p50 to `39.73 μs`; adding a `256 MiB` L2 flush restores true HBM latency to **`42.26 μs` (+6.36%)**, pulling apparent bandwidth back from `2.97` to `2.79 TB/s`.
 - At `M = 64` (compute-bound, `62.74 FLOP/B`), flushed vs. unflushed p50 is `64.08` vs. `64.19 μs` (**< 0.2%** delta) because Tensor Core execution hides partial L2 hits.
-- For smaller tensors under 50 MiB, skipping L2 eviction becomes wildly misleading: in Part 2 (`FlagGems #11108`, `16 MB` BF16 tensor), skipping L2 flush inflates apparent speedup to `7.91×`, while a `256 MiB` flush brings it down to the true HBM-level **`3.41×`**.
+- For smaller tensors under 50 MiB, skipping L2 eviction becomes wildly misleading: warm cache hits can easily masquerade as large artificial speedups on elementwise or copy-bound kernels until a `256 MiB` flush restores true HBM-level timing.
 
 Every GPU microbenchmark in this series sweeps a `256 MiB` eviction buffer (>5× Hopper L2 capacity) prior to timed execution.
 
@@ -105,7 +105,7 @@ Running `AAAA -> BBBB` sequentially conflates real speedups with boost-clock thr
 
 Three non-negotiable rules apply across all benchmarks:
 1. **Numerical gate before timing**: Compare against FP32/FP64 references or exact baselines (`torch.equal` for bitwise-preserving changes; `cosine_sim ≥ 0.9999` and `rel_l2_err` for reordered/dequantized ops) across unaligned tail shapes (`M=17, 33, 129`), strided views, and empty batches.
-2. **Report both Eager and CUDA Graph Replay**: Eager timing includes `20–35 μs` of Python/host dispatch overhead that masks tiny GPU kernel wins, while CUDA Graph alone hides C++ host dispatch overhead (such as `DeepGEMM #560` in Part 2).
+2. **Report both Eager and CUDA Graph Replay**: Eager timing includes `20–35 μs` of Python/host dispatch overhead that masks tiny GPU kernel wins, while CUDA Graph alone hides C++ host dispatch overhead.
 3. **Include non-fast-path negative controls**: Always measure shapes that bypass the fast path (large batch, contiguous inputs, `k > 1`) to verify strict `1.00×` non-regression.
 
 ---
@@ -179,8 +179,7 @@ The crossover lines up directly with Section 2's Roofline bounds:
 
 ## 5. Summary & Next
 
-With H20's empirical coordinate system established (`~2.87 TB/s` effective HBM bandwidth, `~135 TFLOPS` BF16 ceiling, `~47 FLOP/B` empirical ridge between `M=32` and `M=64`, and no native FP4 Tensor Cores), Part 2 zooms into the `M ≤ 32` decode hot path across `vLLM`, `Triton`, `SGLang`, `FlashInfer`, `DeepGEMM`, and `FlagGems` to dissect eight concrete PRs that remove hidden copies, redundant zero-initializations, small-kernel launch chains, and eager host-dispatch bloat.
+With H20's empirical coordinate system established (`~2.87 TB/s` effective HBM bandwidth, `~135 TFLOPS` BF16 ceiling, `~47 FLOP/B` empirical ridge between `M=32` and `M=64`, and no native FP4 Tensor Cores), Part 2 moves up to the serving-system layer—evaluating single-H20 multi-tier KV caching (GPU + Host DRAM), page-alignment and host-RSS watermarks, 3-node 24×H20 RoCE `SGLang + Mooncake` Prefill-Decode disaggregation sweeps, and high-resolution VLM co-design.
 
 Continue reading:
-- Part 2: [Decode Hot-Path Zero-Copy, Fusion & Specialization](02_h20_decode_zero_copy_and_fusion.md)
-- Part 3: [Multi-Tier KV Cache, PD Sizing & System Co-Design](03_h20_kv_cache_pd_disagg_and_vlm.md)
+- Part 2: [Multi-Tier KV Cache, 24-GPU PD Disaggregation & Co-Design](02_h20_kv_cache_pd_disagg_and_vlm.md)

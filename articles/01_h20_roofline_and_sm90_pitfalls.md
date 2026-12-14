@@ -2,7 +2,7 @@
 
 > Language: **简体中文** | [English](en/01_h20_roofline_and_sm90_pitfalls.md)
 
-本文是《NVIDIA H20（SM90）大模型推理性能分析》系列的上篇。全系列三篇技术报告与脱敏真机实测数据归档在 [sm90-h20-llm-perf-cookbook](../README.md)。
+本文是《NVIDIA H20（SM90）大模型推理性能分析》系列的上篇。上下两篇技术报告与脱敏真机实测数据归档在 [sm90-h20-llm-perf-cookbook](../README.md)。
 
 ---
 
@@ -52,7 +52,7 @@ $$I_{\text{ridge}} = \frac{P_{\text{peak}}}{B_{\text{HBM}}} \quad (\text{FLOP/By
 
 $$I_{\text{GEMM}}(M, N, K) = \frac{MNK}{MK + KN + MN}$$
 
-测试时用 CUDA Event 只包住一次已捕获的 CUDA Graph Replay；清 L2 档每次采样前先遍历一块 `256 MiB` 的驱逐缓冲区（驱逐耗时不计入 GEMM），每个点采集 96 次样本。原始样本存在 [`data/h20_part3_results.json`](../data/h20_part3_results.json) 的 `experiments.C` 字段，14 组汇总如下：
+测试时用 CUDA Event 只包住一次已捕获的 CUDA Graph Replay；清 L2 档每次采样前先遍历一块 `256 MiB` 的驱逐缓冲区（驱逐耗时不计入 GEMM），每个点采集 96 次样本。原始样本存在 [`data/h20_benchmark_results.json`](../data/h20_benchmark_results.json) 的 `experiments.C` 字段，14 组汇总如下：
 
 | Token 数 `M` | 算术强度（FLOP/B） | L2 驱逐 | H20 实测 p50 / p95（μs） | 有效算力（TFLOPS） | 有效 I/O（GB/s） | H20 实测状态 | H100 理论状态 |
 | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
@@ -95,7 +95,7 @@ $$I_{\text{GEMM}}(M, N, K) = \frac{MNK}{MK + KN + MN}$$
 Hopper 架构带有 `50 MiB` 的 L2 Cache。上面实验 C 里的两组热缓存对照就是一个现成的证据：
 - 在 `M = 16`（访存受限，`AI = 15.92`），尽管权重本身有 `112 MiB`（大于 50 MiB L2），连续重放不清空 L2 依然会有部分权重块常驻在 L2 里，p50 测出来是 `39.73 μs`；加上 `256 MiB` L2 驱逐后，p50 回到 **`42.26 μs`（+6.36%）**，有效带宽从 `2.97 TB/s` 回到真实的 `2.79 TB/s`。
 - 在 `M = 64`（算力受限，`AI = 62.74`），清与不清 L2 的 p50 分别是 `64.08 μs` 和 `64.19 μs`（差异 **`< 0.2%`**），因为此时主瓶颈已经变成 Tensor Core 计算流水，少量 L2 命中被计算掩盖掉了。
-- 如果是体量不到 50 MiB 的逐元素或拷贝类算子，不清 L2 的失真会夸张得多——中篇的 `FlagGems #11108`（`16 MB` BF16 输入）里，不清 L2 时表面测出 `7.91×`，加上 `256 MiB` L2 清空后真实 HBM 级加速比是 **`3.41×`**。
+- 如果是体量不到 50 MiB 的逐元素或拷贝类算子，不清 L2 的失真会夸张得多——例如对 `16 MiB` BF16 输入做原地步长优化时，不清 L2 容易把 L2 命中误测成成倍的虚假加速，加上 `256 MiB` L2 驱逐后才能反映真实的 HBM 访存收益。
 
 因此，我们在所有 GPU 微基准的每次迭代前统一写入一块 `256 MiB` 的清零缓冲（大于 Hopper 50 MiB L2 的 5 倍），强制把待测张量挤回 HBM。
 
@@ -105,7 +105,7 @@ Hopper 架构带有 `50 MiB` 的 L2 Cache。上面实验 C 里的两组热缓存
 
 同时有三条硬规则贯穿整个系列：
 1. **精度门禁永远跑在计时前面**：所有改动必须先跟 FP32/FP64 参考或基线逐项比对（零 `NaN`/`Inf`，要求逐位一致的算子直接用 `torch.equal`，涉及浮点重排或反量化的检查 `cosine_sim ≥ 0.9999` 与 `rel_l2_err`），专门构造非对齐尾块（如 `M=17, 33, 129`）、跨步视图和空输入。
-2. **Eager 与 CUDA Graph 同时报数**：只报 Eager 会掺进 `20–35 μs` 的 Python / Host Launch 开销，看不清核内改动；只报 CUDA Graph 又会漏掉 Host 侧 Dispatch 逻辑的耗时（例如中篇的 `DeepGEMM #560`）。
+2. **Eager 与 CUDA Graph 同时报数**：只报 Eager 会掺进 `20–35 μs` 的 Python / Host Launch 开销，看不清核内改动；只报 CUDA Graph 又会漏掉 Host 侧的 C++ 选核与调度耗时。
 3. **强制带大批量/非快速路径负对照**：每个优化都同时测未命中的分支（大 Batch、稠密张量、`k > 1` 等），确保加速比严格保持 `1.00×`、不把其他路径拖慢。
 
 ---
@@ -179,10 +179,9 @@ if server_args.moe_runner_backend == "auto":
 
 ## 5. 小结与下篇导读
 
-把 H20 的硬件账算清楚之后，后面所有优化其实都围绕同一个坐标系展开：有效 HBM 带宽 `~2.87 TB/s`、BF16 实测上限 `~135 TFLOPS`、实测拐点 `~47 FLOP/B`（位于 `M = 32 → 64` 之间），且 SM90 没有原生 FP4 Tensor Core。
+把 H20 的硬件账算清楚之后，后面所有系统层优化其实都围绕同一个坐标系展开：有效 HBM 带宽 `~2.87 TB/s`、BF16 实测上限 `~135 TFLOPS`、实测拐点 `~47 FLOP/B`（位于 `M = 32 → 64` 之间），且 SM90 没有原生 FP4 Tensor Core。
 
-接下来在中篇，我们钻进 `M ≤ 32` 的 Decode 热路径内部，看 `vLLM`、`Triton`、`SGLang`、`FlashInfer`、`DeepGEMM` 和 `FlagGems` 里 8 个具体热点的源码与 H20 实测，拆解那些藏在主 GEMM 旁边、白白吃掉 10%–70% 时间的拷贝、清零、小核碎片与选核枚举开销。
+接下来在下篇，我们把视角从单卡算子抬升到真实在线服务系统，结合单卡多级 KV Cache（GPU + Host DRAM）逐请求波次实测、分页边界与主机内存水位分析，以及跨三机 24 张 H20（RoCE）的 `SGLang + Mooncake` PD 分离压测，把长上下文服务在 H20 集群上的缓存账和 `P:D` 配比账算透。
 
 继续阅读：
-- 中篇：[NVIDIA H20（SM90）大模型推理性能分析（中）：Decode 热路径的拷贝消除、调度融合与算子特化](02_h20_decode_zero_copy_and_fusion.md)
-- 下篇：[NVIDIA H20（SM90）大模型推理性能分析（下）：多级 KV Cache 实测、PD 分离配比分析与系统协同](03_h20_kv_cache_pd_disagg_and_vlm.md)
+- 下篇：[NVIDIA H20（SM90）大模型推理性能分析（下）：多级 KV Cache、跨机 24 卡 PD 分离实测与系统协同](02_h20_kv_cache_pd_disagg_and_vlm.md)
