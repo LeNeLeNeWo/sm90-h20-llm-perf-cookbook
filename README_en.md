@@ -8,17 +8,17 @@ Practical performance analysis notes, hardware-verified benchmarks, and upstream
 
 ---
 
-## 1. Hardware Comparison & Single-H20 Empirical Highlights
+## 1. H100 vs. H20 Hardware Comparison
 
 Default tiling parameters, kernel dispatch thresholds, and quantization backend heuristics in mainstream inference stacks (`vLLM`, `SGLang`, `Triton`, `FlashInfer`, `DeepGEMM`) are tuned around **NVIDIA H100 SXM** or **Blackwell B200 (SM100)**. H20 shares Hopper's SM90 ISA with H100, yet its compute-to-bandwidth ratio sits in a completely different regime:
 
-| Specification | NVIDIA H100 SXM | NVIDIA H20 SXM | Ratio (H20 / H100) | Single-H20 Empirical Verification ([raw JSON](data/h20_part3_results.json)) |
-| :--- | ---: | ---: | ---: | :--- |
-| ISA & Native FP4 TC | SM90 · No | SM90 · No | Same | MXFP4 dequantizes to W4A16; SM90 `marlin` beats CUTLASS by `1.24×–1.28×` on decode |
-| HBM3 Capacity | 80 GB | **96 GB** | 1.20× (+20%) | Working sets exceeding GPU KV capacity trigger LRU thrashing; 8 GiB Host DRAM cuts 4K/8K TTFT p50 by **68.0% / 78.8%** |
-| HBM3 Bandwidth | 3.35 TB/s | **4.00 TB/s** | 1.19× (+19%) | L2-flushed BF16 GEMM (`M=1–16`) sustains **`2.79–2.87 TB/s`** effective I/O (72% peak) |
-| Dense BF16 Compute | 989 TFLOPS | **148 TFLOPS** | 0.15× (-85%) | BF16 GEMM (`M=2048`) reaches **`135.23 TFLOPS`** (91.4% peak) |
-| BF16 Ridge Point | 295.2 FLOP/B | **37.0 FLOP/B** | 0.13× (-87%) | Empirical ridge lands at **`~47.1 FLOP/B`** (`M=32 → 64`); concurrent long prefill degrades colocated TPOT by ~6× |
+| Specification | NVIDIA H100 SXM | NVIDIA H20 SXM | Ratio (H20 / H100) |
+| :--- | ---: | ---: | ---: |
+| ISA & Native FP4 TC | SM90 · No | SM90 · No | Same |
+| HBM3 Capacity | 80 GB | **96 GB** | 1.20× (+20%) |
+| HBM3 Bandwidth | 3.35 TB/s | **4.00 TB/s** | 1.19× (+19%) |
+| Dense BF16 Compute | 989 TFLOPS | **148 TFLOPS** | 0.15× (-85%) |
+| BF16 Ridge Point | 295.2 FLOP/B | **37.0 FLOP/B** | 0.13× (-87%) |
 
 ---
 
