@@ -100,7 +100,7 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 
 表 3 和图 5(a) 均用未舍入的命中率计算差值，再将结果保留到小数点后两位。
 
-> 说明：这组对齐测试每格只有 4 条样本，个别组的 TTFT 受 Host 首次换入与热 GPU RadixTree 命中切换影响有起伏；真正确定性的规律是命中 Token 数严格满足 $\text{cached\_tokens} = \lfloor L / P \rfloor \cdot P$。
+> 说明：这组对齐测试每格只有 4 条样本，个别组的 TTFT 受 Host 首次换入与热 GPU RadixTree 命中切换影响有起伏；真正确定性的规律是命中 Token 数严格满足 `cached_tokens` $= \lfloor L / P \rfloor \cdot P$。
 
 前缀只要比页边界短 1 个 Token，整页里剩下的 `P - 1` 个 Token 全不能复用。所以 `page_size = 64` 的边界折损在所有长度上都是 `page_size = 16` 的 **`63 / 15 = 4.2×`**。经验上：
 - 如果业务有几千 Token 的静态 System Prompt 或长文档知识库，切 `page_size = 64` 能减少页表元数据开销，但最好在拼装 Prompt 时把公共前缀凑成 `64` 的整数倍（或者确保动态变量全部放到公共前缀之后）；
@@ -147,7 +147,7 @@ $$28 \times 4 \times 128 \times 2\text{ (K+V)} \times 2\text{ B} = 57{,}344\text
 
 设单请求输入长度为 $L_{\text{in}}$（ISL）、输出长度为 $L_{\text{out}}$（OSL）、前缀缓存 Token 命中率为 $h \in [0, 1)$，则单次请求实际需要重算的有效输入长度为 $L_{\text{in, eff}} = (1 - h) L_{\text{in}}$。记单张 Prefill 卡稳态处理速率为 $R_P$（tok/s），单张 Decode 卡在目标 TPOT SLO 下的稳态产出速率为 $R_D$（tok/s），两侧吞吐平衡时的卡数比为：
 
-$$\frac{N_P}{N_D} = \frac{(1 - h)\,L_{\text{in}}}{L_{\text{out}}} \cdot \frac{R_D}{R_P}$$
+$$\frac{N_P}{N_D} = \frac{(1 - h) L_{\text{in}}}{L_{\text{out}}} \cdot \frac{R_D}{R_P}$$
 
 把实验 B 在单卡 H20（`Qwen2.5-7B-Instruct` BF16）上测出来的真实基线代进去：
 - 单个 4K Prefill 约 `445 ms` → $R_P^{\text{H20}} \approx 9.1\text{k tok/s}$（8K 约 `995 ms`，受 $O(N^2)$ 注意力拖累略降至 `~8.2k tok/s`）；
